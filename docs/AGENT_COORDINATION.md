@@ -683,3 +683,11 @@ No data, backups, branches, services or database records deleted.
 - PR and post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,635 tests (44 skipped); PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reported zero actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals and no pending work. Bot runtime, API readiness and Dashboard browser verifiers all VERIFIED.
 - No API contract, schema, migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 764 handoff — 2027-01-01
+
+- Scope: prevent recurrence of the Dashboard audit statistics API/UI shape mismatch by testing the actual authenticated API route.
+- Issue #342; branch `test/part-764-audit-operations-api-contract`.
+- Route-level regression covers nested statuses/failures/attempts, total/failure rate/queue ages/alerts, bounded failed metadata, settings defaults and `logs.view` denial. Database-backed statistics/failed-row calls are stubbed; OAuth/session/RBAC and FastAPI routing remain real.
+- Full CI, review, merge, documentation closeout and Railway verification pending. No API/schema/Dashboard behavior change, no destructive operation, no paid agents/models used.

@@ -629,3 +629,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Gemini and Nemotron reviews of the final commit found no actionable findings.
 - Railway Bot `43f90639-74f4-4124-a1bc-348f524456c0`, API `bb1fc974-5c46-46d7-9452-5172ca43d9a4`, Dashboard `2bf81ead-c06a-43a0-b85b-4eb91b500fec`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `8e608b07-fcba-4c56-aedd-b9d2380661ff` zero exception matches/60s; API verifier `c3c287df-7300-4ef6-93d2-79fd6b92c40a` HTTP 200/database connected (712 ms); Dashboard verifier `c2f35c4f-36ed-45c8-b0e5-780d6c57c19b` displayed SERVER MANAGEMENT.
 - No API contract, schema, migration, command, prefix/slash/help, RBAC, audit-event or lifecycle change. No data/resource deletion or infrastructure mutation.
+
+
+## Part 764 implementation handoff (2027-01-01)
+
+- Issue #342 / branch `test/part-764-audit-operations-api-contract`.
+- Adds a route-level FastAPI regression for `/api/v1/guilds/{guild_id}/audit/operations` to protect the exact nested reliability-statistics response consumed by the Dashboard.
+- Verifies stats pass-through, failed notification limit=25, default settings/reservation shape, and denial for a guild without `logs.view`. Only database-backed service methods are stubbed; real OAuth session, routing and access checks are exercised.
+- CI and production verification pending. No API contract, endpoint, schema, migration, Dashboard behavior or infrastructure changes. No paid agent/model/VM/automation use.
