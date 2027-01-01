@@ -5,6 +5,7 @@ import App from "./App";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const jsonResponse = (value: unknown, status = 200) =>
@@ -63,6 +64,7 @@ describe("Calypsa dashboard", () => {
 
 
   it("announces the active guild selection and ignores stale workspace responses", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const secondGuild = { ...guild, id: "20", name: "Second Server" };
     let resolveFirstWorkspace!: (response: Response) => void;
     const firstWorkspace = new Promise<Response>((resolve) => {
@@ -92,6 +94,11 @@ describe("Calypsa dashboard", () => {
     await waitFor(() => expect(secondButton).toHaveAttribute("aria-busy", "false"));
     expect(screen.getByRole("heading", { name: "Second Server" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Managed Server" })).not.toBeInTheDocument();
+    expect(
+      consoleError.mock.calls.some((args) => args.some(
+        (value) => typeof value === "string" && value.includes("Encountered two children with the same key")
+      ))
+    ).toBe(false);
   });
 
   it("renders safe fallback labels for missing and invalid audit timestamps", async () => {

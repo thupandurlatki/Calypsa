@@ -1172,7 +1172,7 @@ export default function App() {
                     )}
                   </section>
                   <DashboardOperations
-                    key={selectedOverview.guild.id}
+                    key={`dashboard-operations-${selectedOverview.guild.id}`}
                     guildId={selectedOverview.guild.id}
                     canManageBackups={selectedOverview.can_manage_backups === true}
                     canManageAutomation={selectedOverview.can_manage_automation === true}
@@ -1186,7 +1186,7 @@ export default function App() {
                     canViewCaseNotes={selectedOverview.can_view_case_notes === true}
                     canAddCaseNotes={selectedOverview.can_add_case_notes === true}
                   />
-                  <DashboardExtensions key={selectedOverview.guild.id} guildId={selectedOverview.guild.id} />
+                  <DashboardExtensions key={`dashboard-extensions-${selectedOverview.guild.id}`} guildId={selectedOverview.guild.id} />
                   {selectedOverview.can_manage_settings && (
                     <section className="security-settings-panel" aria-label="Security settings" aria-busy={securitySaving}>
                       <div className="guild-heading">
