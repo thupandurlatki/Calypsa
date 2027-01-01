@@ -652,3 +652,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `d420af5a-7229-4795-9232-843128336f60`, API `59ac4bf7-bc83-48c4-b7c9-5d56020fc28d`, Dashboard `6bd29c61-700e-4200-a8ce-4edd1ecbea3d`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `ce4faf89-f62f-42c8-b9f2-33ddc4f6cd1e` zero exception matches/60s; API verifier `dc2740da-5602-45e9-b6ff-b0fd81250246` HTTP 200/database connected (758 ms); Dashboard verifier `e9349b8e-f5ac-4850-8b1a-aee4b51f8fa8` displayed SERVER MANAGEMENT.
 - Part 765 is complete and deployed. No schema/migration, service/API contract, command/prefix/slash/help/RBAC/audit service or worker lifecycle change; no data/resource deletion or infrastructure mutation.
 - No schema/migration, command/prefix/slash/help/RBAC/audit service/API contract or lifecycle change; no data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 766 implementation handoff (2027-01-01)
+
+- Issue #348 / PR #349: add per-notification audit delivery diagnostics to Extended Management.
+- Reuse `AuditLogService.notification_diagnostics`, which already scopes the outbox row to guild + ID and bounds history to 20 attempts. New API route requires only `logs.view` and explicitly serializes attempt IDs/numbers/outcomes/failure categories/retry delays/timestamps; never serializes the outbox payload.
+- Dashboard loads details on demand and clears cached details on guild change. Retry and settings actions remain under `logs.manage`; no mutation behavior changed.
+- API and Dashboard component regressions added. CI and production verification pending.
+- No schema/migration, command/prefix/slash/help, RBAC catalog, audit worker, or lifecycle changes. No data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.
