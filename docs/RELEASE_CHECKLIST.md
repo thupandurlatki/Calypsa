@@ -2047,4 +2047,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Diagnostics validates result/history shape, supports mapping and ORM rows, sorts newest-first and caps history at 20.
 - [x] SQLAlchemy failures and malformed diagnostics results return a generic 503; missing/non-failed rows remain 404; payload and internal exception details remain excluded.
 - [x] API/UI/service regressions added for the security and resilience boundaries.
-- [ ] PR CI and production API/Dashboard verification.
+- [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini and Nemotron advisory reviews found no actionable findings.
+- [ ] Railway production deploy plus Bot/API/Dashboard runtime verifiers. Deployment requests were rejected because free/trial plan deployments are temporarily paused; no new deployment was created.

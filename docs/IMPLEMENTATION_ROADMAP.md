@@ -7223,4 +7223,6 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Validate diagnostics result/history shape, support ORM and mapping records, sort newest-first, and cap serialized attempt history at 20.
 - [x] Convert diagnostics SQLAlchemy errors and malformed service results to a generic 503; retain 404 for missing or non-failed rows and `logs.view` authorization.
 - [x] Add API/UI regressions for unknown categories, statuses and outcomes, HTTP category bounds, mixed history shapes, newest-first top 20, malformed results, generic 503 and no raw exception leakage.
-- [ ] Full CI and production verification.
+- [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini and Nemotron advisory reviews found no actionable findings.
+- [ ] Production rollout and API/Dashboard runtime verification. Railway rejected latest-commit deploy requests because deployments on free and trial plans are temporarily paused; no new deployment was created. Current live Bot/API/Dashboard remain on prior commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76` (IDs in README/AGENT_MEMORY).
