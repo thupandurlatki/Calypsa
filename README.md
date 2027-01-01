@@ -2745,9 +2745,9 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - No schema/migration, command/RBAC, data deletion or infrastructure mutation. Railway rejected the latest-commit deploy attempt with `Deploys on free and trial plans are paused temporarily. Please try again later.` Current production remains on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services remain online, 1/1 replicas, zero warnings/criticals. Part 767 and Part 768 await production rollout and API/Dashboard runtime verification.
 
 
-### Part 769 — Dashboard Operations in-flight action isolation (in review)
+### Part 769 — Dashboard Operations in-flight action isolation (merged; production rollout pending)
 
 - Extended the Part 768 guild-switch isolation to all in-flight Operations actions, not only the initial refresh: backup create/preview/restore, scheduled-message create/cancel/review/retry/resolve and moderation case-note read/write.
 - A guild-generation token prevents stale success/error/finalizer updates from an earlier selection or an unmounted component; guild changes reset the shared busy indicator and cleanup invalidates pending actions. The already-submitted request remains scoped to its original guild; no request is replayed or cancelled.
-- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356. CI and release verification pending.
+- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356 / PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway rollout and API/Dashboard runtime verification remain pending.
 - No schema/migration, command, RBAC, audit worker, data deletion or infrastructure mutation.
