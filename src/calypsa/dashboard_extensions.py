@@ -263,7 +263,7 @@ _AUDIT_FAILURE_CATEGORIES = frozenset({
     "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry",
     "http_unknown",
 })
-_AUDIT_HTTP_FAILURE_CATEGORY = re.compile(r"^http_(\\d{3})(_retry_exhausted)?$")
+_AUDIT_HTTP_FAILURE_CATEGORY = re.compile(r"^http_(\d{3})(_retry_exhausted)?$")
 _AUDIT_OUTBOX_STATUSES = frozenset({"pending", "processing", "failed", "delivered"})
 _AUDIT_ATTEMPT_OUTCOMES = frozenset({"processing", "delivered", "retry_scheduled", "failed", "interrupted"})
 

@@ -440,6 +440,52 @@ describe("Dashboard audit reliability alert settings", () => {
     failed: [],
   };
 
+  it("normalizes unknown audit categories, statuses and outcomes before rendering", async () => {
+    const unsafeAuditData = {
+      ...auditData,
+      stats: {
+        ...auditData.stats,
+        statuses: { failed: 1, secret_status: 2 },
+        failures: { forbidden: 1, "secret_exception:password": 3, http_429_retry_exhausted: 2, http_999: 4 },
+        attempts: { failed: 1, secret_outcome: 2 },
+      },
+      failed: [{ id: 77, channel_id: "555", status: "secret_status", attempts: 2,
+        failure: "secret_exception:password", created_at: "2027-01-01T10:00:00Z", available_at: null }],
+    };
+    const diagnostics = {
+      outbox_id: 77, channel_id: "555", status: "secret_status", attempts: 2,
+      failure_category: "secret_exception:password", created_at: "2027-01-01T10:00:00Z",
+      available_at: null, delivered_at: null,
+      history: [{ id: 9, attempt_number: 1, outcome: "secret_outcome",
+        failure_category: "secret_exception:password", retry_delay_seconds: null,
+        started_at: "2027-01-01T10:00:00Z", finished_at: null }],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(unsafeAuditData);
+      if (url.endsWith("/audit/notifications/77/diagnostics")) return jsonResponse(diagnostics);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Notification #77 · unknown")).toBeInTheDocument();
+    expect(screen.getByText("unknown: 7")).toBeInTheDocument();
+    expect(screen.getByText("http_429_retry_exhausted: 2")).toBeInTheDocument();
+    expect(screen.getByText("unknown: 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View delivery attempts for notification 77" }));
+    expect(await screen.findByText("Attempt 1 · unknown")).toBeInTheDocument();
+    expect(screen.getByText("Current status: unknown · Available: Unknown")).toBeInTheDocument();
+    expect(screen.queryByText(/secret_exception|secret_status|secret_outcome|password/)).not.toBeInTheDocument();
+  });
+
   it("loads bounded delivery diagnostics on demand without exposing retry controls to logs.view-only users", async () => {
     const failedAuditData = {
       ...auditData,

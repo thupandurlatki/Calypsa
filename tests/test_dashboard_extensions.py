@@ -219,6 +219,42 @@ async def test_dashboard_audit_operations_normalizes_unknown_database_labels(mon
 
 
 @pytest.mark.asyncio
+async def test_dashboard_audit_diagnostics_rejects_malformed_history_with_generic_503(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def diagnostics(self, guild_id, outbox_id):
+        return {
+            "outbox_id": outbox_id, "channel_id": 555, "status": "failed",
+            "attempts": 1, "failure_category": "forbidden",
+            "created_at": None, "available_at": None, "delivered_at": None,
+            "history": "not-a-history-list",
+        }
+
+    monkeypatch.setattr(AuditLogService, "notification_diagnostics", diagnostics)
+
+    async def access(_request, _guild_id, _requested):
+        return Database(), 42, {}, {"logs.view": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Audit notification diagnostics are temporarily unavailable."
+
+
+@pytest.mark.asyncio
 async def test_dashboard_audit_diagnostics_maps_database_errors_to_generic_503(monkeypatch):
     from contextlib import asynccontextmanager
 

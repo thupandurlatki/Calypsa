@@ -99,7 +99,7 @@ function safeAuditFailureCategory(value: unknown): string {
   if (typeof value !== "string") return "unknown";
   const category = value.trim().toLowerCase();
   if (AUDIT_FAILURE_CATEGORIES.has(category)) return category;
-  const match = /^http_(\\d{3})(_retry_exhausted)?$/.exec(category);
+  const match = /^http_(\d{3})(_retry_exhausted)?$/.exec(category);
   if (!match) return "unknown";
   const status = Number(match[1]);
   return status >= 100 && status <= 599 ? `http_${status}${match[2] ?? ""}` : "unknown";
