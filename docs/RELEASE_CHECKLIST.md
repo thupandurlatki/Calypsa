@@ -2050,3 +2050,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings.
 - [ ] Railway production deploy plus Bot/API/Dashboard runtime verifiers. Deployment requests were rejected because free/trial plan deployments are temporarily paused; no new deployment was created.
+
+
+## Part 768 — Dashboard operations guild isolation
+
+- [x] Reset guild-scoped operations data, drafts, previews and one-time restore authorization when the selected guild changes.
+- [x] Ignore stale success/error/finalizer paths from in-flight requests belonging to a previous guild or superseded refresh.
+- [x] Preserve lazy loading and existing guild-scoped API permission checks.
+- [x] Add Dashboard regressions for guild switching and a delayed response from the previous guild.
+- [ ] PR CI must pass all Python versions, PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks.
+- [ ] Verify Railway rollout and API/Dashboard runtime after deployment becomes available; free/trial deployments were previously paused.
