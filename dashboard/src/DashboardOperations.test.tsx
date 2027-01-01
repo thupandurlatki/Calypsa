@@ -175,6 +175,7 @@ describe("DashboardOperations", () => {
     rejectPreview(new Error("Previous guild preview failed."));
     await waitFor(() => expect(screen.queryByText("Previous guild preview failed.")).toBeNull());
     expect(screen.queryByText(/Backup f3b30c08/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Create backup" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("rejects an old action after switching away and back to the same guild", async () => {
@@ -215,6 +216,7 @@ describe("DashboardOperations", () => {
     rejectOldPreview(new Error("Stale first-visit preview failed."));
     await waitFor(() => expect(screen.queryByText("Stale first-visit preview failed.")).toBeNull());
     expect(screen.getByText("Restore preview · Additive only")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Prepare restore confirmation" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("loads backups and scheduled jobs only after the operator opens the panel", async () => {
