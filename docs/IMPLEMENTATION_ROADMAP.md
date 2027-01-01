@@ -7264,3 +7264,11 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add a regression assertion to the asynchronous guild-selection test; verify Dashboard CI output has zero duplicate-key warnings.
 - [x] Merge PR #360 as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed all 7/7 jobs.
 - [ ] Deploy the Dashboard fix with the pending Parts 767–770 application changes and verify runtime behavior when Railway free/trial deployments resume.
+
+
+### Part 772 — Deduplicate overlapping moderation-case pages
+- [x] Deduplicate moderation cases by stable numeric ID within each API page and across appended pages.
+- [x] Preserve existing-page order, unseen-page order, cursor state, filters, guild isolation and request-generation guards.
+- [x] Add overlap regression coverage for a repeated case ID plus a new case ID; assert the repeated case appears exactly once and the new case is appended.
+- [x] Merge PR #362 as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed all 7/7 jobs. Gemini/Nemotron reviews completed; reviewer notes were checked against the implementation and fixture, with no actionable issue remaining.
+- [ ] Deploy Parts 767–772 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume; no plan, billing, database or infrastructure changes.
