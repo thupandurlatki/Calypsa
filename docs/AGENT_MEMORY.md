@@ -696,7 +696,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 ## Part 769 implementation handoff (2027-01-01)
 
 - Issue #356 / branch `fix/part-769-dashboard-operations-action-isolation` extends Part 768's stale-response protection to all asynchronous action handlers in `dashboard/src/DashboardOperations.tsx`.
-- The UI tracks both active guild ID and a monotonic guild generation. Every operation action captures its generation and ignores late success, error and finally updates after the user changes servers (including switching away and back). Guild changes reset the shared busy indicator.
+- The UI tracks both active guild ID and a monotonic guild generation. Every operation action captures its generation and ignores late success, error and finally updates after the user changes servers (including switching away and back) or the component unmounts. Guild changes reset the shared busy indicator; effect cleanup invalidates pending action generations.
 - Requests already submitted remain addressed to the original guild endpoint. No cancellation or automatic replay is introduced; restore and delivery confirmation semantics remain unchanged.
 - Added Dashboard tests for delayed backup creation success, delayed preview failure and a guild A→B→A round trip. CI is pending; do not merge or claim completion until all required jobs pass.
 - No schema/migration, command/prefix/slash/help/RBAC/audit-worker semantics, data deletion or infrastructure mutation. Railway deployment remains subject to the free/trial plan pause; no paid agents/models/VMs/automations used.
