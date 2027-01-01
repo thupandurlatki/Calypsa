@@ -747,3 +747,12 @@ No data, backups, branches, services or database records deleted.
 - Branch: `fix/part-769-dashboard-operations-action-isolation`. Implementation uses an active guild ID plus monotonic guild-generation token, ignores stale success/error/finalizer paths, invalidates pending actions on cleanup/unmount, and clears the busy indicator when the guild changes. Submitted calls remain bound to the original guild and are not cancelled/replayed.
 - Added regressions for late backup action success, late preview failure and a guild A→B→A round trip. PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway production rollout remains blocked by the free/trial deployment pause.
 - No schema/migration, command/RBAC, audit-worker, data deletion or infrastructure change. Railway deployment is blocked by the free/trial pause; no paid agent/model/VM/automation used.
+
+
+## Part 770 — Release documentation reconciliation (2027-01-01)
+- Issue #358 / branch `docs/part-770-release-reconciliation` reconciles Part 769 release metadata across README, roadmap, release checklist and shared agent docs.
+- Found and removed a duplicated unchecked Railway rollout line in `docs/RELEASE_CHECKLIST.md`; the single remaining rollout requirement is intentional.
+- Verified GitHub `main` contains Part 769 (`7a59c3d7258f1acb2332113926b341edc6876404`), with final PR CI #53151795760 and documentation-sync CI #53152170894 both passing 7/7 jobs.
+- Verified the production environment has no staged changes or pending work and all four existing services report SUCCESS/online. Bot/API/Dashboard are still on Part 766 application commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL is unchanged. Parts 767–769 therefore remain production-pending until the latest `main` commit is deployed and runtime checks pass.
+- No application code, database schema/data, environment variables, services, volumes or billing settings changed. No deletion, paid agent, VM or automation.
+- Status: documentation changes prepared; PR CI, merge and latest-commit production rollout/verification pending.
