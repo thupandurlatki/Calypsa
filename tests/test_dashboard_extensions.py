@@ -86,8 +86,11 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
 
     async def diagnostics(self, guild_id, outbox_id):
         captured["scope"] = (guild_id, outbox_id)
+        if outbox_id == 88:
+            return None
         return {
-            "outbox_id": outbox_id, "channel_id": 555, "status": "failed",
+            "outbox_id": outbox_id, "channel_id": 555,
+            "status": "delivered" if outbox_id == 89 else "failed",
             "attempts": 2, "failure_category": "forbidden",
             "created_at": started, "available_at": finished, "delivered_at": None,
             "history": [SimpleNamespace(
@@ -129,6 +132,12 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
     with client_for({"logs.view": False, "logs.manage": True}) as client:
         denied = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
     assert denied.status_code == 403
+
+    with client_for({"logs.view": True}) as client:
+        missing = client.get("/api/v1/guilds/100/audit/notifications/88/diagnostics")
+        no_longer_failed = client.get("/api/v1/guilds/100/audit/notifications/89/diagnostics")
+    assert missing.status_code == 404
+    assert no_longer_failed.status_code == 404
 
 
 def test_audit_retry_payload_is_exact():

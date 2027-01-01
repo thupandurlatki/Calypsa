@@ -1967,7 +1967,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
         async with db.session() as session:
             diagnostics = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
-        if diagnostics is None:
+        if diagnostics is None or diagnostics.get("status") != "failed":
             raise HTTPException(status_code=404, detail="Failed audit notification not found.")
         return {
             "outbox_id": int(diagnostics["outbox_id"]),

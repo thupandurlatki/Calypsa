@@ -1200,7 +1200,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <div><strong>Notification #{item.id} · {item.failure ?? "failed"}</strong><span>Channel {item.channel_id} · Attempts {item.attempts} · {date(item.created_at)}</span></div>
                 <div className="operation-actions">
                   <button type="button" className="secondary-button" aria-label={`View delivery attempts for notification ${item.id}`}
-                    aria-expanded={auditDiagnosticsOpenId === item.id} disabled={auditDiagnosticsLoadingId === item.id}
+                    aria-expanded={auditDiagnosticsOpenId === item.id} disabled={auditDiagnosticsLoadingId !== null}
                     onClick={()=>void toggleAuditNotificationDiagnostics(item.id)}>
                     {auditDiagnosticsOpenId === item.id ? "Hide attempts" : auditDiagnosticsLoadingId === item.id ? "Loading attempts…" : "View attempts"}
                   </button>
