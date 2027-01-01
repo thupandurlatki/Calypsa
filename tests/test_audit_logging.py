@@ -861,12 +861,21 @@ async def test_notification_diagnostics_returns_only_the_newest_twenty_attempts(
         async with sessions() as session:
             detail = await AuditLogService(session).notification_diagnostics(771, outbox_id)
         assert detail is not None
+        assert set(detail) == {
+            "outbox_id", "channel_id", "status", "attempts", "failure_category",
+            "created_at", "available_at", "delivered_at", "history",
+        }
         history = detail["history"]
         assert len(history) == 20
-        assert [attempt.id for attempt in history] == sorted(
-            (attempt.id for attempt in history), reverse=True,
+        assert [attempt["id"] for attempt in history] == sorted(
+            (attempt["id"] for attempt in history), reverse=True,
         )
-        assert [attempt.attempt_number for attempt in history] == list(range(25, 5, -1))
+        assert [attempt["attempt_number"] for attempt in history] == list(range(25, 5, -1))
+        assert set(history[0]) == {
+            "id", "attempt_number", "outcome", "failure_category",
+            "retry_delay_seconds", "started_at", "finished_at",
+        }
+        assert "payload" not in history[0]
     finally:
         await engine.dispose()
 
