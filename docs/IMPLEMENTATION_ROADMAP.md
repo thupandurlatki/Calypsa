@@ -7234,4 +7234,5 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Guard asynchronous operations loads with a generation token so responses from an earlier guild or superseded refresh cannot overwrite current state.
 - [x] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
 - [x] Add Dashboard regressions for switching guilds and out-of-order responses.
-- [ ] Run Dashboard tests/build and full CI; verify Railway rollout separately because free/trial deployments may be paused.
+- [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini and Nemotron reviews found no actionable findings.
+- [ ] Production rollout and API/Dashboard runtime verification remain blocked by Railway's free/trial deployment pause; latest attempt returned `Deploys on free and trial plans are paused temporarily. Please try again later.` Current live services remain on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
