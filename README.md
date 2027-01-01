@@ -2770,3 +2770,10 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Added a regression assertion to the async guild-switch test. Dashboard CI build/test logs now contain zero `Encountered two children with the same key` warnings.
 - PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
 - Production rollout remains pending because Railway continues to pause free/trial deployments. The shipped milestone marker remains Part 766 until Parts 767–771 are deployed and runtime-verified.
+
+
+### Part 772 — Deduplicate overlapping moderation-case pages
+- Dashboard moderation-case pagination now deduplicates by stable numeric case ID both within a response and against already-loaded pages. Existing order, cursor, filters, guild isolation and stale-request guards remain unchanged.
+- Regression coverage simulates an overlapping `id=9` row plus a new `id=8` row; the UI retains the original case once and appends only the unseen case.
+- PR #362 merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed 7/7 jobs. Free Gemini/Nemotron reviews were checked against the actual fixture and guard; no actionable findings remained.
+- Railway production deployment remains pending under the free/trial deployment pause. The shipped Phase 16 marker remains Part 766 until Parts 767–772 are deployed and runtime-verified.
