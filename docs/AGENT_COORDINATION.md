@@ -774,3 +774,11 @@ No data, backups, branches, services or database records deleted.
 - Railway deployment remains blocked by the free/trial pause. Production Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged. 4/4 services online, one replica each, no warnings/criticals/recent failures or pending work.
 - No deletions, paid agents/models/VMs, database/schema changes, environment-variable changes, service/volume changes, or billing changes.
 - Status: Part 771 code merged and CI-verified; production rollout remains pending with Parts 767–770.
+
+
+## Part 772 — Moderation case pagination deduplication (2027-01-01)
+- Issue #362 / PR #362 fixed the missing ID deduplication in `loadModerationCases` append pagination. Each page is deduplicated internally; appended pages also exclude IDs already present. Existing order, cursor/filter semantics and guild/request-generation guards are preserved.
+- Regression fixture intentionally overlaps case `id=9` on the next page and adds `id=8`; assertions confirm case #12 remains singular and total rendered list length is three.
+- PR #362 merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed all 7/7 jobs. Gemini and Nemotron review workflows passed; review notes were verified against code/test and no actionable finding remained.
+- Railway free/trial deployment pause persists. Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services are healthy, one replica each, no warnings/criticals/recent failures or pending work. No paid bypass, data/schema/infra changes or deletions.
+- Status: Part 772 merged and CI-verified; production rollout remains pending with Parts 767–772.
