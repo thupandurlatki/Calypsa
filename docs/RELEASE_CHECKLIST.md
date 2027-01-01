@@ -2067,7 +2067,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Guard every asynchronous operation action with the selected guild and a monotonic guild-generation token.
 - [x] Ignore stale success, error and finalizer updates from prior guild generations; reset busy state on guild changes.
 - [x] Preserve original guild-scoped request URLs, existing permissions, restore confirmation and no-auto-replay semantics.
-- [x] Add Dashboard regressions for late action success and late action error after a server switch.
+- [x] Add Dashboard regressions for late action success/error after a server switch, including A→B→A generation isolation.
 - [ ] Dashboard tests/build and all CI jobs pass.
 - [ ] Merge PR and verify release documentation synchronization.
 - [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
