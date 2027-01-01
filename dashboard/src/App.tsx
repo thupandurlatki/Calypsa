@@ -1100,7 +1100,7 @@ export default function App() {
                         aria-busy={overviewLoading && selectedGuildId === guild.id}
                         onClick={() => void selectGuild(guild.id)}
                       >
-                        <GuildAvatar guild={guild} />
+                        <GuildAvatar guild={guild} key={guild.id} />
                         <span className="guild-copy">
                           <strong>{guild.name}</strong>
                           <small>{guild.is_owner ? "Owner" : "Manage Server"}</small>
