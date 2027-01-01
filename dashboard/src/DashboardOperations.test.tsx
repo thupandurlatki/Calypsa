@@ -108,6 +108,75 @@ describe("DashboardOperations", () => {
     await waitFor(() => expect(screen.queryByText(/Backup f3b30c08/)).toBeNull());
   });
 
+  it("ignores a late backup action response after switching guilds and clears the old busy state", async () => {
+    let resolveCreate!: (response: Response) => void;
+    const createResponse = new Promise<Response>(resolve => { resolveCreate = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === "/api/v1/guilds/123456/backups" && init?.method === "POST") return createResponse;
+      if (url.endsWith("/backups")) return Promise.resolve(jsonResponse({ backups: [] }));
+      if (url.endsWith("/scheduled-jobs")) return Promise.resolve(jsonResponse({ ...jobResponse, jobs: [] }));
+      return Promise.resolve(jsonResponse({ requests: [] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await screen.findByText("No configuration backups exist for this server yet.");
+
+    const createButton = screen.getByRole("button", { name: "Create backup" }) as HTMLButtonElement;
+    fireEvent.click(createButton);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/backups",
+      expect.objectContaining({ method: "POST" })
+    ));
+    expect(createButton.disabled).toBe(true);
+
+    view.rerender(<DashboardOperations {...defaultProps} guildId="654321" />);
+    await screen.findByText("No configuration backups exist for this server yet.");
+    expect((screen.getByRole("button", { name: "Create backup" }) as HTMLButtonElement).disabled).toBe(false);
+
+    resolveCreate(jsonResponse({ backup }));
+    await waitFor(() => expect(
+      screen.queryByText("A new configuration backup was created and integrity-checked.")
+    ).toBeNull());
+    expect((screen.getByRole("button", { name: "Create backup" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/654321/backups",
+      expect.objectContaining({ credentials: "same-origin" })
+    );
+  });
+
+  it("does not surface a stale backup action error in the newly selected guild", async () => {
+    let rejectPreview!: (reason: Error) => void;
+    const previewResponse = new Promise<Response>((_resolve, reject) => { rejectPreview = reject; });
+    const fetchMock = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/backups") && init?.method === "POST") return previewResponse;
+      if (url.endsWith("/backups")) return Promise.resolve(jsonResponse({ backups: [backup] }));
+      if (url.endsWith("/scheduled-jobs")) return Promise.resolve(jsonResponse({ ...jobResponse, jobs: [] }));
+      return Promise.resolve(jsonResponse({ requests: [] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<DashboardOperations {...defaultProps} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      `/api/v1/guilds/123456/backups/${backup.backup_id}/preview`,
+      expect.objectContaining({ method: "POST" })
+    ));
+
+    view.rerender(<DashboardOperations {...defaultProps} guildId="654321" />);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/654321/backups",
+      expect.objectContaining({ credentials: "same-origin" })
+    ));
+    rejectPreview(new Error("Previous guild preview failed."));
+    await waitFor(() => expect(screen.queryByText("Previous guild preview failed.")).toBeNull());
+    expect(screen.queryByText(/Backup f3b30c08/)).toBeNull();
+  });
+
   it("loads backups and scheduled jobs only after the operator opens the panel", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse({ backups: [backup] }))
