@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 766 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 769 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -39,6 +39,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 - Full PostgreSQL database backups are available as an opt-in bot lifecycle worker: custom-format `pg_dump`, client-side AES-256-GCM encryption, private Backblaze B2 upload, full remote SHA-256 verification, 14-copy, version-aware retention using exact B2 object VersionIds, and an 8 GiB per-bucket safety ceiling. The feature remains disabled until its B2 credentials and separately stored encryption key are configured; it never restores to production automatically (see `docs/postgres-backups.md`).
 - Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
 - Dashboard Extended Management: permission-gated channel controls and lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review; configurable welcome/leave/boost announcements; and a durable invite tracker showing recent member-to-inviter attribution (Parts 642–657, 667–668).
+- Dashboard Operations isolates all guild-scoped data and in-flight actions across server switches, including A→B→A transitions and component cleanup (Parts 768–769).
 - Reaction-role conflict diagnostics keep older collisions discoverable outside the 100-row preview, filter candidates in SQL, index normalized identities once per response, and isolate conflicts by both message and channel (Parts 663–666).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
@@ -2751,3 +2752,10 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - A guild-generation token prevents stale success/error/finalizer updates from an earlier selection or an unmounted component; guild changes reset the shared busy indicator and cleanup invalidates pending actions. The already-submitted request remains scoped to its original guild; no request is replayed or cancelled.
 - Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356 / PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway rollout and API/Dashboard runtime verification remain pending.
 - No schema/migration, command, RBAC, audit worker, data deletion or infrastructure mutation.
+
+
+## Part 770 — Release documentation reconciliation
+
+- Reconciles the README, implementation roadmap, release checklist and shared agent handoff after Part 769.
+- Removes a duplicated unchecked Railway rollout entry without changing the underlying deployment state or historical records.
+- Railway rollout is tracked separately from GitHub merge/CI status; a green GitHub build does not imply production deployment.
