@@ -691,3 +691,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Main is `e35a914b9f125005b7a4353cb3c8125648de4217`. Documentation-sync CI #53147360052 passed all 7/7 jobs, including Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds. This closes the previously pending CI note for Part 768.
 - Railway rejected a latest-commit redeploy request for main with `Deploys on free and trial plans are paused temporarily. Please try again later.`; no new deployment was created. Production app services remain on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
 - Current production read-back: Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Bot `a14190d4-d300-471b-b678-8cd13f226b19`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all four online, one replica each, zero warnings/criticals/recent failures and no pending work. Parts 767/768 remain production-pending until rollout and API/Dashboard runtime verification.
+
+
+## Part 769 implementation handoff (2027-01-01)
+
+- Issue #356 / branch `fix/part-769-dashboard-operations-action-isolation` extends Part 768's stale-response protection to all asynchronous action handlers in `dashboard/src/DashboardOperations.tsx`.
+- The UI tracks both active guild ID and a monotonic guild generation. Every operation action captures its generation and ignores late success, error and finally updates after the user changes servers (including switching away and back). Guild changes reset the shared busy indicator.
+- Requests already submitted remain addressed to the original guild endpoint. No cancellation or automatic replay is introduced; restore and delivery confirmation semantics remain unchanged.
+- Added Dashboard tests for a delayed backup creation response and a delayed preview error after a guild switch. CI is pending; do not merge or claim completion until all required jobs pass.
+- No schema/migration, command/prefix/slash/help/RBAC/audit-worker semantics, data deletion or infrastructure mutation. Railway deployment remains subject to the free/trial plan pause; no paid agents/models/VMs/automations used.
