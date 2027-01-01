@@ -5349,6 +5349,8 @@ async def test_dashboard_guild_state_preserves_unlocked_lock_with_queued_waiter(
 async def test_dashboard_audit_operations_preserves_nested_reliability_statistics_contract(monkeypatch):
     from calypsa.audit_logging import AuditLogService
 
+    # This exact dictionary is the shared API/UI contract; update it alongside
+    # AuditStatistics and the Dashboard fixture if the response intentionally evolves.
     expected_stats = {
         "statuses": {"pending": 2, "processing": 1, "failed": 3, "delivered": 4},
         "failures": {"forbidden": 2, "rate_limited": 1},
@@ -5359,6 +5361,13 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         "processing_age_seconds": 145,
         "alerts": ["terminal_failures", "pending_backlog", "stalled_processing"],
     }
+    from datetime import datetime, timezone
+    created_at = datetime(2027, 1, 1, 9, 0, tzinfo=timezone.utc)
+    failed_row = SimpleNamespace(
+        id=17, channel_id=123, status="failed", attempts=3,
+        last_failure_category="forbidden", created_at=created_at,
+        available_at=created_at, payload={"private": "must-not-leak"},
+    )
     calls = []
 
     async def notification_statistics(_service, guild_id):
@@ -5366,8 +5375,9 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         return expected_stats
 
     async def failed_notifications(_service, guild_id, limit=10):
+        assert limit == 25
         calls.append(("failed", guild_id, limit))
-        return []
+        return [failed_row]
 
     monkeypatch.setattr(AuditLogService, "notification_statistics", notification_statistics)
     monkeypatch.setattr(AuditLogService, "failed_notifications", failed_notifications)
@@ -5384,6 +5394,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         if request.url.path == "/api/users/@me/guilds":
             return httpx.Response(200, json=[
                 {"id": "777", "name": "Audit Guild", "owner": True, "permissions": "0"},
+                # Discord Manage Server bit 32 does not grant Calypsa's logs.view RBAC permission.
                 {"id": "778", "name": "No Audit Access", "owner": False, "permissions": "32"},
             ])
         return httpx.Response(404)
@@ -5422,7 +5433,12 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
     assert response.status_code == 200
     payload = response.json()
     assert payload["stats"] == expected_stats
-    assert payload["failed"] == []
+    assert payload["failed"] == [{
+        "id": 17, "channel_id": "123", "status": "failed", "attempts": 3,
+        "failure": "forbidden", "created_at": created_at.isoformat(),
+        "available_at": created_at.isoformat(),
+    }]
+    assert "must-not-leak" not in response.text
     assert payload["settings"] == {
         "log_channel_id": None,
         "enabled": False,
