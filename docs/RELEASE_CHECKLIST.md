@@ -2036,3 +2036,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] Dashboard loads diagnostics on demand and handles loading/error/empty states; cache resets when the selected guild changes.
 - [x] Retry/settings controls remain gated by `logs.manage`; no retry semantics or worker behavior changed.
 - [ ] PR CI and production Railway verification.
+
+
+## Part 767 — Audit delivery diagnostics hardening
+
+- [x] Project only metadata columns; never hydrate or serialize the outbox JSON payload.
+- [x] Normalize failure categories/outcomes through explicit allowlists in API and Dashboard.
+- [x] Preserve guild scope, failed-only 404 behavior, logs.view inspection and logs.manage retry separation.
+- [x] Verify newest 20 attempts and generic database-error handling with regression tests.
+- [ ] PR CI and production Railway verification.

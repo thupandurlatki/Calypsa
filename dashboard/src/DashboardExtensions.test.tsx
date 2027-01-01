@@ -449,7 +449,7 @@ describe("Dashboard audit reliability alert settings", () => {
       outbox_id: 77, channel_id: "555", status: "failed", attempts: 2,
       failure_category: "forbidden", created_at: "2027-01-01T10:00:00Z",
       available_at: null, delivered_at: null,
-      history: [{ id: 9, attempt_number: 2, outcome: "failed", failure_category: "forbidden",
+      history: [{ id: 9, attempt_number: 2, outcome: "failed", failure_category: "internal_key_leak",
         retry_delay_seconds: 30, started_at: "2027-01-01T10:00:00Z", finished_at: "2027-01-01T10:00:02Z" }],
     };
     const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
@@ -472,6 +472,8 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View delivery attempts for notification 77" }));
     expect(await screen.findByText("Attempt 2 · failed")).toBeInTheDocument();
+    expect(screen.getByText("other")).toBeInTheDocument();
+    expect(screen.queryByText("internal_key_leak")).not.toBeInTheDocument();
     expect(screen.getByText("Retry delay: 30s")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/audit/notifications/77/diagnostics"), expect.anything());
     expect(screen.queryByText(/serialized payload/i)).not.toBeInTheDocument();

@@ -710,3 +710,12 @@ No data, backups, branches, services or database records deleted.
 - API reuses the existing bounded 20-attempt query, requires `logs.view`, serializes only delivery metadata and does not expose the outbox payload. Dashboard cache resets on guild changes; retry/settings actions remain under `logs.manage`.
 - API route and Dashboard component regression coverage added. CI and production verification are pending; do not mark Part 766 release-complete until all checks and Railway verification pass.
 - No schema, migration, command/RBAC semantics, audit worker/lifecycle, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
+
+
+## Part 767 — Audit delivery diagnostics hardening (2027-01-01)
+
+- Issue #350 / branch fix/part-767-audit-diagnostics-hardening.
+- Follow-up after PR #349 merged Part 766. Reduce sensitive data handling by projecting only safe metadata columns rather than hydrating the stored outbox payload; keep newest 20 attempts.
+- Normalize unknown failure categories and attempt outcomes in API and UI, preserve logs.view read-only inspection and logs.manage retry separation, handle diagnostics DB failures generically, and guard cache state against stale refresh/guild requests.
+- Added service, API route and Dashboard tests. Full CI and production verification pending.
+- No schema/migration, command, worker retry semantics, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.

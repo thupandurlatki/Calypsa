@@ -7212,3 +7212,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add on-demand expandable delivery-attempt history to Extended Management with loading, error and empty states; clear cached details on guild switch.
 - [x] Add API route regression for guild scope, read-only permission, timestamps, attempt metadata and payload non-disclosure; add Dashboard component regression for on-demand loading and logs.view-only access.
 - [ ] Full CI and production verification.
+
+
+### Part 767 — Audit delivery diagnostics hardening (in progress)
+
+- [x] Project only the required outbox and attempt metadata columns; avoid loading the serialized notification payload.
+- [x] Preserve guild-scoped lookup and newest-first 20-attempt bound.
+- [x] Add safe allowlists for failure categories and attempt outcomes in API and Dashboard.
+- [x] Add generic 503 handling and validate the diagnostics response shape.
+- [x] Extend service, API-route and Dashboard tests for payload non-disclosure, unknown category normalization, mapping/ORM attempt representations and bounded history.
+- [ ] Full CI and production API/Dashboard verification.

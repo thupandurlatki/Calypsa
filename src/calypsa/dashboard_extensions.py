@@ -260,6 +260,31 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
 
+_SAFE_AUDIT_FAILURE_CATEGORIES = {
+    "forbidden", "not_found", "invalid_channel", "invalid_payload",
+    "timeout", "unknown_outcome", "unexpected_error", "stale_lease_recovered",
+    "manual_retry", "rate_limited",
+}
+_SAFE_AUDIT_ATTEMPT_OUTCOMES = {"processing", "delivered", "retry_scheduled", "failed"}
+
+
+def _safe_audit_failure_category(value: object) -> str | None:
+    if value is None:
+        return None
+    category = str(value)
+    if category in _SAFE_AUDIT_FAILURE_CATEGORIES or re.fullmatch(
+        r"http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?", category
+    ):
+        return category
+    return "other"
+
+
+def _audit_attempt_value(attempt: object, field: str) -> object:
+    if isinstance(attempt, dict):
+        return attempt[field]
+    return getattr(attempt, field)
+
+
 def _account_age_days_at_join(
     account_created_at: datetime | None,
     joined_at: datetime | None,
@@ -1953,7 +1978,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "stats": stats,
             "failed": [{
                 "id": int(row.id), "channel_id": str(row.channel_id), "status": row.status,
-                "attempts": int(row.attempts or 0), "failure": row.last_failure_category,
+                "attempts": int(row.attempts or 0), "failure": _safe_audit_failure_category(row.last_failure_category),
                 "created_at": _iso(row.created_at), "available_at": _iso(row.available_at),
             } for row in failed],
         }
@@ -1965,27 +1990,53 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
         if not permissions.get("logs.view", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
-        async with db.session() as session:
-            diagnostics = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
-        if diagnostics is None or diagnostics.get("status") != "failed":
+        try:
+            async with db.session() as session:
+                diagnostics = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are temporarily unavailable.") from None
+        if diagnostics is None:
             raise HTTPException(status_code=404, detail="Failed audit notification not found.")
+        if not isinstance(diagnostics, dict):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
+        if diagnostics.get("status") != "failed":
+            raise HTTPException(status_code=404, detail="Failed audit notification not found.")
+        required = {
+            "outbox_id", "channel_id", "status", "attempts", "failure_category",
+            "created_at", "available_at", "delivered_at", "history",
+        }
+        history_fields = (
+            "id", "attempt_number", "outcome", "failure_category",
+            "retry_delay_seconds", "started_at", "finished_at",
+        )
+        if not isinstance(diagnostics, dict) or not required.issubset(diagnostics) or not isinstance(diagnostics["history"], list):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
+        try:
+            for attempt in diagnostics["history"]:
+                for field in history_fields:
+                    _audit_attempt_value(attempt, field)
+        except (AttributeError, KeyError, TypeError):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.") from None
         return {
             "outbox_id": int(diagnostics["outbox_id"]),
             "channel_id": str(diagnostics["channel_id"]),
-            "status": str(diagnostics["status"]),
+            "status": "failed",
             "attempts": int(diagnostics["attempts"]),
-            "failure_category": diagnostics["failure_category"],
+            "failure_category": _safe_audit_failure_category(diagnostics["failure_category"]),
             "created_at": _iso(diagnostics["created_at"]),
             "available_at": _iso(diagnostics["available_at"]),
             "delivered_at": _iso(diagnostics["delivered_at"]),
             "history": [{
-                "id": int(attempt.id),
-                "attempt_number": int(attempt.attempt_number),
-                "outcome": str(attempt.outcome),
-                "failure_category": attempt.failure_category,
-                "retry_delay_seconds": attempt.retry_delay_seconds,
-                "started_at": _iso(attempt.started_at),
-                "finished_at": _iso(attempt.finished_at),
+                "id": int(_audit_attempt_value(attempt, "id")),
+                "attempt_number": int(_audit_attempt_value(attempt, "attempt_number")),
+                "outcome": (
+                    str(_audit_attempt_value(attempt, "outcome"))
+                    if _audit_attempt_value(attempt, "outcome") in _SAFE_AUDIT_ATTEMPT_OUTCOMES else "unknown"
+                ),
+                "failure_category": _safe_audit_failure_category(_audit_attempt_value(attempt, "failure_category")),
+                "retry_delay_seconds": _audit_attempt_value(attempt, "retry_delay_seconds"),
+                "started_at": _iso(_audit_attempt_value(attempt, "started_at")),
+                "finished_at": _iso(_audit_attempt_value(attempt, "finished_at")),
             } for attempt in diagnostics["history"]],
         }
 

@@ -91,12 +91,19 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
         return {
             "outbox_id": outbox_id, "channel_id": 555,
             "status": "delivered" if outbox_id == 89 else "failed",
-            "attempts": 2, "failure_category": "forbidden",
+            "attempts": 2, "failure_category": "internal_key_leak",
             "created_at": started, "available_at": finished, "delivered_at": None,
+            "payload": {"private": "must-not-leak"},
             "history": [SimpleNamespace(
                 id=9, attempt_number=2, outcome="failed", failure_category="forbidden",
                 retry_delay_seconds=30.0, started_at=started, finished_at=finished,
-            )],
+                exception_text="private exception must not leak",
+            ), {
+                "id": 8, "attempt_number": 1, "outcome": "failed",
+                "failure_category": "internal_key_leak", "retry_delay_seconds": None,
+                "started_at": started, "finished_at": None,
+                "exception_text": "mapping exception must not leak",
+            }],
         }
 
     monkeypatch.setattr(AuditLogService, "notification_diagnostics", diagnostics)
@@ -117,17 +124,24 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
     assert captured["permissions_requested"] == ("logs.view",)
     assert body == {
         "outbox_id": 77, "channel_id": "555", "status": "failed",
-        "attempts": 2, "failure_category": "forbidden",
+        "attempts": 2, "failure_category": "other",
         "created_at": started.isoformat(), "available_at": finished.isoformat(),
         "delivered_at": None,
         "history": [{
             "id": 9, "attempt_number": 2, "outcome": "failed",
             "failure_category": "forbidden", "retry_delay_seconds": 30.0,
             "started_at": started.isoformat(), "finished_at": finished.isoformat(),
+        }, {
+            "id": 8, "attempt_number": 1, "outcome": "failed",
+            "failure_category": "other", "retry_delay_seconds": None,
+            "started_at": started.isoformat(), "finished_at": None,
         }],
     }
     assert "payload" not in body
+    assert "must-not-leak" not in response.text
     assert "payload" not in body["history"][0]
+    assert "private exception must not leak" not in response.text
+    assert "mapping exception must not leak" not in response.text
 
     with client_for({"logs.view": False, "logs.manage": True}) as client:
         denied = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
@@ -138,6 +152,15 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
         no_longer_failed = client.get("/api/v1/guilds/100/audit/notifications/89/diagnostics")
     assert missing.status_code == 404
     assert no_longer_failed.status_code == 404
+
+    from sqlalchemy.exc import SQLAlchemyError
+    async def database_error(self, guild_id, outbox_id):
+        raise SQLAlchemyError("private database diagnostics")
+    monkeypatch.setattr(AuditLogService, "notification_diagnostics", database_error)
+    with client_for({"logs.view": True}) as client:
+        unavailable = client.get("/api/v1/guilds/100/audit/notifications/90/diagnostics")
+    assert unavailable.status_code == 503
+    assert "private database diagnostics" not in unavailable.text
 
 
 def test_audit_retry_payload_is_exact():

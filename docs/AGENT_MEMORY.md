@@ -661,3 +661,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Dashboard loads details on demand and clears cached details on guild change. Retry and settings actions remain under `logs.manage`; no mutation behavior changed.
 - API and Dashboard component regressions added. CI and production verification pending.
 - No schema/migration, command/prefix/slash/help, RBAC catalog, audit worker, or lifecycle changes. No data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 767 implementation handoff (2027-01-01)
+
+- Follow-up to Part 766 / PR #349. Issue #350 tracks hardening of audit delivery diagnostics.
+- Service query now projects only required metadata columns for the outbox row and attempt history, avoiding hydration of the stored JSON payload. History remains newest-first and limited to 20.
+- API normalizes failure categories/outcomes, accepts ORM and mapping attempt rows through an explicit allowlist, and maps SQLAlchemy failures to a generic 503. Failed-notification list labels use the same category policy.
+- Dashboard defensively normalizes categories/outcomes and guards diagnostic state against guild/refresh version changes; refresh clears stale detail cache.
+- Service/API/Dashboard regressions added. CI and production verification pending. No schema/migration, command, RBAC semantics, retry behavior, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.
