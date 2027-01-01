@@ -2082,3 +2082,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Attempted deployment of the existing Bot, API and Dashboard services to the existing production environment; Railway rejected all three due to the free/trial deployment pause.
 - [x] Rechecked production: all four services remain online, one replica each, zero warnings/criticals/recent failures and no pending work. Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged.
 - [ ] Deploy Parts 767–769 and verify runtime health when Railway resumes deployments; no plan/billing changes or infrastructure additions.
+
+
+## Part 771 — Dashboard duplicate React key fix
+- [x] Use distinct namespaced keys for sibling Dashboard Operations and Dashboard Extensions panels while preserving guild-scoped remount behavior.
+- [x] Keep the `GuildAvatar` key and add a regression test for duplicate-key console warnings.
+- [x] Dashboard test/build passed; CI log inspection confirmed zero duplicate-key warnings.
+- [x] PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
+- [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume; keep PostgreSQL and billing/infrastructure unchanged.

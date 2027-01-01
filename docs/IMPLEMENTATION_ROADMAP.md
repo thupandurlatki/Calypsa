@@ -7256,3 +7256,11 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Attempted latest-commit deployment for the existing Bot/API/Dashboard services; Railway rejected all three with `Deploys on free and trial plans are paused temporarily. Please try again later.`
 - [x] Rechecked production: Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged; 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - [ ] Deploy Parts 767–769 and verify API/Dashboard/Bot runtime when Railway resumes free/trial deployments; do not change plan, billing or infrastructure.
+
+
+### Part 771 — Fix duplicate React keys in Dashboard panel siblings
+- [x] Confirm the source of repeated React warnings: `DashboardOperations` and `DashboardExtensions` were sibling children using the same raw guild ID as their React key.
+- [x] Give each sibling a stable, distinct guild-scoped key namespace; preserve the `GuildAvatar` key because it was not the collision source.
+- [x] Add a regression assertion to the asynchronous guild-selection test; verify Dashboard CI output has zero duplicate-key warnings.
+- [x] Merge PR #360 as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed all 7/7 jobs.
+- [ ] Deploy the Dashboard fix with the pending Parts 767–770 application changes and verify runtime behavior when Railway free/trial deployments resume.

@@ -765,3 +765,12 @@ No data, backups, branches, services or database records deleted.
 - Rechecked production: Bot `a14190d4-d300-471b-b678-8cd13f226b19`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS/online, 1/1 replicas, zero warnings/criticals/recent failures, no pending work. Application services remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
 - Parts 767–769 remain production-pending. No application code, database, variables, services, volumes or billing settings changed. No deletions or paid usage.
 - Status: GitHub/CI closeout complete; Railway production rollout blocked by Railway free/trial deployment pause.
+
+
+## Part 771 — Dashboard duplicate React keys (2027-01-01)
+- Issue #360 / PR #360 fixed the verified React key collision between sibling `DashboardOperations` and `DashboardExtensions` components. Both now use distinct guild-scoped key namespaces; `GuildAvatar` retains its original stable key because it was not the cause.
+- Added a console-error regression assertion to the asynchronous guild-selection test. Dashboard CI log inspection after the fix recorded zero duplicate-key warnings.
+- PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed all 7/7 jobs. Gemini and Nemotron review workflows passed with no actionable findings.
+- Railway deployment remains blocked by the free/trial pause. Production Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged. 4/4 services online, one replica each, no warnings/criticals/recent failures or pending work.
+- No deletions, paid agents/models/VMs, database/schema changes, environment-variable changes, service/volume changes, or billing changes.
+- Status: Part 771 code merged and CI-verified; production rollout remains pending with Parts 767–770.
