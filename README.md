@@ -2736,10 +2736,10 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Part 766 remains the last fully production-verified part; Part 767 is merged and CI-verified but awaits Railway rollout and API/Dashboard runtime verification. PR #352 was closed as superseded by #353; its branch was retained. No migration, data/resource deletion or infrastructure configuration change.
 
 
-### Part 768 — Dashboard operations guild isolation (CI verification pending)
+### Part 768 — Dashboard operations guild isolation (merged; production rollout blocked)
 
 - Fixed Extended Management retaining guild-scoped backups, scheduled jobs, massban requests and sensitive in-progress operation state after switching Discord servers.
 - Reset guild-specific data, drafts, case-note state, previews and one-time restore authorization when the selected guild changes. Monotonic request generations reject late success/error/finalizer paths from earlier guilds or superseded refreshes.
 - Added Dashboard regressions for guild switching and delayed responses from the previous guild. Issue #354 / PR #355.
-- Initial CI caught missing Part 768 entries in the release checklist and README release history; both documentation gates have now been updated. Rerun is pending. Gemini and Nemotron reviews reported no actionable findings.
-- No schema/migration, command/RBAC, data deletion or infrastructure mutation. Railway rollout and API/Dashboard runtime verification remain pending because the free/trial deployment pause is unresolved.
+- Initial CI caught missing Part 768 entries in the release checklist and README release history; both documentation gates were added. Final PR CI #53146571383 and post-merge CI #53147018449 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron reviews reported no actionable findings.
+- No schema/migration, command/RBAC, data deletion or infrastructure mutation. Railway rejected the latest-commit deploy attempt with `Deploys on free and trial plans are paused temporarily. Please try again later.` Current production remains on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services remain online, 1/1 replicas, zero warnings/criticals. Part 767 and Part 768 await production rollout and API/Dashboard runtime verification.
