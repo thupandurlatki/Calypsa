@@ -640,3 +640,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Gemini and Nemotron reviews of the final commit found no actionable findings.
 - Railway Bot `a334daa2-446b-438e-b306-0a3a21168b92`, API `4c7f46bf-8a7d-400c-b600-549ee484334c`, Dashboard `39e2946b-08d7-40f1-9655-f045434ec6a5`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `1b1bcfad-f42c-4852-937b-9a27dada3063` zero exception matches/60s; API verifier `6be1849b-204a-443d-b869-4d5b06529972` HTTP 200/database connected (676 ms); Dashboard verifier `6caeebf7-3bae-4e37-814b-6506bd35600e` displayed SERVER MANAGEMENT.
 - No production endpoint/API contract/schema/migration/command/Dashboard behavior change. No data/resource deletion or infrastructure mutation.
+
+
+## Part 765 implementation handoff (2027-01-01)
+
+- Issue #344 / PR #345: align the Dashboard reliability-alert cooldown input with the API's existing integer range. The UI previously used `step="60"`, which rejected valid values such as 61 seconds even though the API accepts every integer from 60 to 86,400.
+- Changed only the input step to one second and extended the component test to assert the attribute and save a 61-second value. Existing min/max/required validation, `logs.manage` gating, isolated save payload and backend behavior remain unchanged.
+- CI run #53126182144 completed 7/7 jobs on the initial code commit: Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds all passed. Gemini review found no actionable findings; its optional suggestion confirmed the API's matching inclusive range.
+- Production rollout and final documentation CI pending merge.
+- No schema/migration, command/prefix/slash/help/RBAC/audit service/API contract or lifecycle change; no data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.

@@ -1149,7 +1149,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                   },"Reliability alert settings saved.");
                 }}>
                   <label className="operations-wide"><span>Enable reliability alerts</span><input type="checkbox" checked={reliabilityAlertsEnabled} onChange={event=>setReliabilityAlertsEnabled(event.target.checked)} /></label>
-                  <label><span>Alert cooldown (seconds)</span><input type="number" min="60" max="86400" step="60" required value={reliabilityCooldownSeconds} onChange={event=>setReliabilityCooldownSeconds(event.target.value)} /></label>
+                  <label><span>Alert cooldown (seconds)</span><input type="number" min="60" max="86400" step="1" required value={reliabilityCooldownSeconds} onChange={event=>setReliabilityCooldownSeconds(event.target.value)} /></label>
                   <p className="muted">Cooldown must be between 60 seconds and 24 hours. Alerts require audit notifications enabled and an audit log channel. A changed alert fingerprint can still trigger before the cooldown.</p>
                   <button type="submit" className="secondary-button" disabled={busy}>Save reliability alert settings</button>
                 </form>

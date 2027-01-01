@@ -473,10 +473,12 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.getByText("retry_scheduled: 2")).toBeInTheDocument();
     expect(screen.getByLabelText("Enable reliability alerts")).toBeChecked();
     expect(screen.getByLabelText("Alert cooldown (seconds)")).toHaveValue(1800);
+    expect(screen.getByLabelText("Alert cooldown (seconds)")).toHaveAttribute("step", "1");
     expect(screen.getByText("Alert reservation: not reserved")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Enable reliability alerts"));
-    fireEvent.change(screen.getByLabelText("Alert cooldown (seconds)"), { target: { value: "3600" } });
+    // The API accepts every integer in range; the UI must not impose minute-only steps.
+    fireEvent.change(screen.getByLabelText("Alert cooldown (seconds)"), { target: { value: "61" } });
     fireEvent.click(screen.getByRole("button", { name: "Save reliability alert settings" }));
 
     await waitFor(() => {
@@ -488,7 +490,7 @@ describe("Dashboard audit reliability alert settings", () => {
       expect(body).toEqual({
         enabled: true,
         reliability_alerts_enabled: false,
-        reliability_cooldown_seconds: 3600,
+        reliability_cooldown_seconds: 61,
       });
       expect(body).not.toHaveProperty("log_channel_id");
       expect(body).not.toHaveProperty("retention_days");
