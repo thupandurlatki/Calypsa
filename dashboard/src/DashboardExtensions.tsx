@@ -357,6 +357,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
     );
     setBusy(true); setError("");
+    setAuditDiagnosticsOpenId(null);
+    setAuditDiagnosticsById({});
+    setAuditDiagnosticsLoadingId(null);
+    setAuditDiagnosticsError("");
     try {
       const caps = (
         activeGuildIdRef.current === requestedGuildId && loadedGuildId === requestedGuildId
@@ -589,6 +593,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   }
 
   async function toggleAuditNotificationDiagnostics(outboxId: number) {
+    const requestedGuildId = guildId;
+    if (activeGuildIdRef.current !== requestedGuildId) return;
+    const requestVersion = refreshVersionRef.current;
     if (auditDiagnosticsOpenId === outboxId) {
       setAuditDiagnosticsOpenId(null);
       setAuditDiagnosticsError("");
@@ -597,21 +604,22 @@ export default function DashboardExtensions({ guildId }: Props) {
     setAuditDiagnosticsOpenId(outboxId);
     setAuditDiagnosticsError("");
     if (auditDiagnosticsById[outboxId]) return;
-    const requestedGuildId = guildId;
     setAuditDiagnosticsLoadingId(outboxId);
     try {
       const details = normalizeAuditNotificationDiagnostics(await request<AuditNotificationDiagnostics>(
         base + "/audit/notifications/" + outboxId + "/diagnostics",
       ));
-      if (activeGuildIdRef.current === requestedGuildId) {
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
         setAuditDiagnosticsById(current => ({ ...current, [outboxId]: details }));
       }
     } catch (reason) {
-      if (activeGuildIdRef.current === requestedGuildId) {
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
         setAuditDiagnosticsError(reason instanceof Error ? reason.message : "Delivery diagnostics could not be loaded.");
       }
     } finally {
-      if (activeGuildIdRef.current === requestedGuildId) setAuditDiagnosticsLoadingId(null);
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
+        setAuditDiagnosticsLoadingId(null);
+      }
     }
   }
 
