@@ -717,5 +717,5 @@ No data, backups, branches, services or database records deleted.
 - Issue #350 / branch fix/part-767-audit-diagnostics-hardening.
 - Follow-up after PR #349 merged Part 766. Reduce sensitive data handling by projecting only safe metadata columns rather than hydrating the stored outbox payload; keep newest 20 attempts.
 - Normalize unknown failure categories and attempt outcomes in API and UI, preserve logs.view read-only inspection and logs.manage retry separation, handle diagnostics DB failures generically, and guard cache state against stale refresh/guild requests.
-- Added service, API route and Dashboard tests. Full CI and production verification pending.
+- Added service, API route and Dashboard tests. Full PR CI and production verification pending.
 - No schema/migration, command, worker retry semantics, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.
