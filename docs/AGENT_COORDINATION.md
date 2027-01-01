@@ -693,3 +693,11 @@ No data, backups, branches, services or database records deleted.
 - PR/post-merge CI passed 7/7; Python 3.11/3.12/3.13 each passed 1,636 tests (44 skipped); PostgreSQL, Dashboard, security-quality and container checks passed. Gemini/Nemotron found no actionable findings.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals and no pending work; Bot/API/Dashboard verifiers all VERIFIED.
 - No runtime API/schema/Dashboard behavior change, destructive operation or infrastructure mutation. No paid agents/models/VMs/automations used.
+
+
+## Part 765 — Dashboard audit cooldown precision (2027-01-01)
+
+- Issue #344 / PR #345 fixes a browser/API validation mismatch: UI `step="60"` prevented values like 61 seconds even though the API accepts all integers from 60 through 86,400.
+- Change is limited to `step="1"` and a component regression asserting the input step and 61-second save payload. Existing bounds, permission gating, isolated settings form and backend behavior remain intact.
+- Initial PR CI #53126182144 passed all 7 jobs; Gemini review had no actionable findings. Final documentation CI and production verification are pending.
+- No schema, migration, service/API contract, command, RBAC, data deletion or infrastructure mutation; no paid agents/models/VMs/automations used.
