@@ -88,15 +88,28 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
         captured["scope"] = (guild_id, outbox_id)
         if outbox_id == 88:
             return None
+        if outbox_id == 89:
+            return {
+                "outbox_id": outbox_id, "channel_id": 555, "status": "delivered",
+                "attempts": 1, "failure_category": None, "created_at": started,
+                "available_at": None, "delivered_at": finished, "history": [],
+            }
+        history = []
+        for attempt_id in range(1, 26):
+            row = {
+                "id": attempt_id, "attempt_number": attempt_id, "outcome": "failed",
+                "failure_category": "forbidden", "retry_delay_seconds": 30.0,
+                "started_at": started, "finished_at": finished,
+            }
+            if attempt_id == 25:
+                row["outcome"] = "private_stacktrace_value"
+                row["failure_category"] = "private_exception:database_password"
+            history.append(SimpleNamespace(**row) if attempt_id % 2 else row)
         return {
-            "outbox_id": outbox_id, "channel_id": 555,
-            "status": "delivered" if outbox_id == 89 else "failed",
-            "attempts": 2, "failure_category": "forbidden",
+            "outbox_id": outbox_id, "channel_id": 555, "status": "failed",
+            "attempts": 25, "failure_category": "private_exception:database_password",
             "created_at": started, "available_at": finished, "delivered_at": None,
-            "history": [SimpleNamespace(
-                id=9, attempt_number=2, outcome="failed", failure_category="forbidden",
-                retry_delay_seconds=30.0, started_at=started, finished_at=finished,
-            )],
+            "history": history,
         }
 
     monkeypatch.setattr(AuditLogService, "notification_diagnostics", diagnostics)
@@ -115,19 +128,21 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
     body = response.json()
     assert captured["scope"] == (100, 77)
     assert captured["permissions_requested"] == ("logs.view",)
-    assert body == {
-        "outbox_id": 77, "channel_id": "555", "status": "failed",
-        "attempts": 2, "failure_category": "forbidden",
-        "created_at": started.isoformat(), "available_at": finished.isoformat(),
-        "delivered_at": None,
-        "history": [{
-            "id": 9, "attempt_number": 2, "outcome": "failed",
-            "failure_category": "forbidden", "retry_delay_seconds": 30.0,
-            "started_at": started.isoformat(), "finished_at": finished.isoformat(),
-        }],
-    }
+    assert body["outbox_id"] == 77
+    assert body["channel_id"] == "555"
+    assert body["status"] == "failed"
+    assert body["attempts"] == 25
+    assert body["failure_category"] == "unknown"
+    assert body["created_at"] == started.isoformat()
+    assert len(body["history"]) == 20
+    assert [item["id"] for item in body["history"]] == list(range(25, 5, -1))
+    assert body["history"][0]["outcome"] == "unknown"
+    assert body["history"][0]["failure_category"] == "unknown"
+    assert body["history"][1]["outcome"] == "failed"
+    assert body["history"][1]["failure_category"] == "forbidden"
+    assert all("payload" not in item for item in body["history"])
     assert "payload" not in body
-    assert "payload" not in body["history"][0]
+    assert "database_password" not in response.text
 
     with client_for({"logs.view": False, "logs.manage": True}) as client:
         denied = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
@@ -138,6 +153,102 @@ async def test_dashboard_audit_notification_diagnostics_is_guild_scoped_read_onl
         no_longer_failed = client.get("/api/v1/guilds/100/audit/notifications/89/diagnostics")
     assert missing.status_code == 404
     assert no_longer_failed.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_dashboard_audit_operations_normalizes_unknown_database_labels(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def get_settings(self, guild_id):
+        return None
+
+    async def statistics(self, guild_id):
+        return {
+            "statuses": {"failed": 1, "secret_status": 3},
+            "failures": {"forbidden": 1, "http_429_retry_exhausted": 2,
+                         "http_999": 4, "secret_exception:token": 5},
+            "attempts": {"failed": 1, "secret_outcome": 2},
+            "total": 4, "failure_rate_percent": 25.0,
+            "pending_age_seconds": None, "processing_age_seconds": None, "alerts": [],
+        }
+
+    async def failed(self, guild_id, limit=25):
+        return [SimpleNamespace(
+            id=7, channel_id=555, status="failed", attempts=2,
+            last_failure_category="secret_exception:token",
+            created_at=datetime(2027, 1, 1, tzinfo=UTC), available_at=None,
+        )]
+
+    monkeypatch.setattr(AuditLogService, "get_settings", get_settings)
+    monkeypatch.setattr(AuditLogService, "notification_statistics", statistics)
+    monkeypatch.setattr(AuditLogService, "failed_notifications", failed)
+
+    async def access(_request, _guild_id, requested):
+        assert requested == ("logs.view",)
+        return Database(), 42, {}, {"logs.view": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/audit/operations")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["stats"]["statuses"] == {"failed": 1, "unknown": 3}
+    assert body["stats"]["failures"] == {
+        "forbidden": 1, "http_429_retry_exhausted": 2, "unknown": 9,
+    }
+    assert body["stats"]["attempts"] == {"failed": 1, "unknown": 2}
+    assert body["failed"][0]["failure"] == "unknown"
+    assert body["failed"][0]["status"] == "failed"
+    assert "secret_exception" not in response.text
+    assert "secret_status" not in response.text
+    assert "secret_outcome" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_dashboard_audit_diagnostics_maps_database_errors_to_generic_503(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def diagnostics(self, guild_id, outbox_id):
+        raise SQLAlchemyError("private database diagnostic detail")
+
+    monkeypatch.setattr(AuditLogService, "notification_diagnostics", diagnostics)
+
+    async def access(_request, _guild_id, requested):
+        return Database(), 42, {}, {"logs.view": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/audit/notifications/77/diagnostics")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Audit notification diagnostics are temporarily unavailable."
+    assert "private database diagnostic detail" not in response.text
 
 
 def test_audit_retry_payload_is_exact():

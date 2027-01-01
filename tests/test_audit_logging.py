@@ -826,6 +826,52 @@ async def test_outbox_diagnostics_are_guild_scoped_and_stats_aggregate_statuses(
 
 
 @pytest.mark.asyncio
+async def test_notification_diagnostics_returns_only_the_newest_twenty_attempts():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.models import (
+        Base, AuditLogEntry, AuditNotificationAttempt, AuditNotificationOutbox,
+    )
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            entry = AuditLogEntry(guild_id=771, event_type="test", details={})
+            session.add(entry)
+            await session.flush()
+            row = AuditNotificationOutbox(
+                audit_log_entry_id=entry.id, guild_id=771, channel_id=555,
+                payload={}, status="failed", attempts=25, last_failure_category="forbidden",
+            )
+            session.add(row)
+            await session.flush()
+            session.add_all([
+                AuditNotificationAttempt(
+                    outbox_id=row.id, attempt_number=number, outcome="failed",
+                    failure_category="forbidden",
+                )
+                for number in range(1, 26)
+            ])
+            await session.commit()
+            outbox_id = row.id
+
+        async with sessions() as session:
+            detail = await AuditLogService(session).notification_diagnostics(771, outbox_id)
+        assert detail is not None
+        history = detail["history"]
+        assert len(history) == 20
+        assert [attempt.id for attempt in history] == sorted(
+            (attempt.id for attempt in history), reverse=True,
+        )
+        assert [attempt.attempt_number for attempt in history] == list(range(25, 5, -1))
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
 async def test_notification_statistics_include_reliability_signals_and_attempt_outcomes():
     from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
     from calypsa.audit_logging import AuditLogService
