@@ -774,7 +774,17 @@ export default function App() {
       if (!response.ok) throw new Error("Moderation case history could not be loaded.");
       const payload = await response.json() as { cases: DashboardModerationCase[]; next_cursor: number | null };
       if (requestId !== selectionRequestId.current) return;
-      setModerationCases(current => append ? [...current, ...payload.cases] : payload.cases); setModerationHasLoaded(true); setModerationCursor(payload.next_cursor);
+      setModerationCases(current => {
+        const seenIds = new Set<number>(append ? current.map(item => item.id) : []);
+        const uniqueCases = (Array.isArray(payload.cases) ? payload.cases : []).filter(item => {
+          if (seenIds.has(item.id)) return false;
+          seenIds.add(item.id);
+          return true;
+        });
+        return append ? [...current, ...uniqueCases] : uniqueCases;
+      });
+      setModerationHasLoaded(true);
+      setModerationCursor(payload.next_cursor);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
   }
