@@ -2090,3 +2090,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Dashboard test/build passed; CI log inspection confirmed zero duplicate-key warnings.
 - [x] PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
 - [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume; keep PostgreSQL and billing/infrastructure unchanged.
+
+
+## Part 772 — Moderation case pagination deduplication
+- [x] Deduplicate response rows and appended pages by stable case ID while preserving order and pagination state.
+- [x] Add an overlapping-page regression test and assert the existing case is rendered once and the new case appears once.
+- [x] Run Dashboard tests/build and full CI; PR run #3570 and post-merge run #3571 passed all 7/7 jobs.
+- [x] Complete free Gemini/Nemotron advisory review and manually verify the noted payload guard and exact duplicate/new IDs in the test fixture; no actionable finding remained.
+- [ ] Deploy Parts 767–772 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume; keep PostgreSQL and billing/infrastructure unchanged.
