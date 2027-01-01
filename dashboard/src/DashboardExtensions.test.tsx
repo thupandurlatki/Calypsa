@@ -477,6 +477,53 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.queryByText(/serialized payload/i)).not.toBeInTheDocument();
   });
 
+  it("clears cached delivery diagnostics when the selected guild changes", async () => {
+    const failedAuditData = {
+      ...auditData,
+      failed: [{ id: 77, channel_id: "555", status: "failed", attempts: 2, failure: "forbidden", created_at: "2027-01-01T10:00:00Z", available_at: null }],
+    };
+    const guild100Diagnostics = {
+      outbox_id: 77, channel_id: "555", status: "failed", attempts: 2,
+      failure_category: "forbidden", created_at: "2027-01-01T10:00:00Z",
+      available_at: null, delivered_at: null,
+      history: [{ id: 9, attempt_number: 2, outcome: "failed", failure_category: "forbidden",
+        retry_delay_seconds: 30, started_at: "2027-01-01T10:00:00Z", finished_at: "2027-01-01T10:00:02Z" }],
+    };
+    const guild200Diagnostics = {
+      ...guild100Diagnostics,
+      history: [{ id: 10, attempt_number: 1, outcome: "retry_scheduled", failure_category: "not_found",
+        retry_delay_seconds: 60, started_at: "2027-01-01T11:00:00Z", finished_at: null }],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(failedAuditData);
+      if (url.endsWith("/audit/notifications/77/diagnostics")) {
+        return jsonResponse(url.includes("/guilds/100/") ? guild100Diagnostics : guild200Diagnostics);
+      }
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { rerender } = render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Notification #77 · forbidden")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View delivery attempts for notification 77" }));
+    expect(await screen.findByText("Attempt 2 · failed")).toBeInTheDocument();
+
+    rerender(<DashboardExtensions guildId="200" />);
+    expect(await screen.findByText("Notification #77 · forbidden")).toBeInTheDocument();
+    expect(screen.queryByText("Attempt 2 · failed")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "View delivery attempts for notification 77" }));
+    expect(await screen.findByText("Attempt 1 · retry_scheduled")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/audit/notifications/77/diagnostics"))).toHaveLength(2);
+  });
+
   it("hydrates and saves reliability-alert controls independently from audit destination and retention", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit): Promise<Response> => {
       const url = String(input);

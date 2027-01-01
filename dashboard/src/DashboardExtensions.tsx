@@ -1204,7 +1204,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     onClick={()=>void toggleAuditNotificationDiagnostics(item.id)}>
                     {auditDiagnosticsOpenId === item.id ? "Hide attempts" : auditDiagnosticsLoadingId === item.id ? "Loading attempts…" : "View attempts"}
                   </button>
-                  {capabilities.audit_manage && <button type="button" className="secondary-button" disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}
+                  {capabilities.audit_manage && <button type="button" className="secondary-button" aria-label={`Retry audit notification ${item.id}`} disabled={busy} onClick={()=>void mutate(async()=>{await request(base+"/audit/notifications/"+item.id+"/retry",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmation:"I_CONFIRM_AUDIT_RETRY"})});},"Audit notification requeued.")}>Retry</button>}
                 </div>
                 {auditDiagnosticsOpenId === item.id && <div className="operations-subpanel" aria-label={`Delivery diagnostics for notification ${item.id}`}>
                   {auditDiagnosticsLoadingId === item.id && <p role="status" className="muted">Loading delivery attempts…</p>}
