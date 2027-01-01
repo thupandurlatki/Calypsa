@@ -5365,7 +5365,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
     created_at = datetime(2027, 1, 1, 9, 0, tzinfo=timezone.utc)
     failed_row = SimpleNamespace(
         id=17, channel_id=123, status="failed", attempts=3,
-        last_failure_category="forbidden", created_at=created_at,
+        last_failure_category="internal_key_leak", created_at=created_at,
         available_at=created_at, payload={"private": "must-not-leak"},
     )
     calls = []
@@ -5465,7 +5465,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
     assert payload["stats"] == expected_stats
     assert payload["failed"] == [{
         "id": 17, "channel_id": "123", "status": "failed", "attempts": 3,
-        "failure": "forbidden", "created_at": created_at.isoformat(),
+        "failure": "other", "created_at": created_at.isoformat(),
         "available_at": created_at.isoformat(),
     }]
     assert "must-not-leak" not in response.text

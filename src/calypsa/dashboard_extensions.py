@@ -260,6 +260,24 @@ def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
 
+_SAFE_AUDIT_FAILURE_CATEGORIES = {
+    "forbidden", "not_found", "invalid_channel", "invalid_payload",
+    "timeout", "unknown_outcome", "unexpected_error", "stale_lease_recovered",
+    "manual_retry", "rate_limited",
+}
+
+
+def _safe_audit_failure_category(value: object) -> str | None:
+    if value is None:
+        return None
+    category = str(value)
+    if category in _SAFE_AUDIT_FAILURE_CATEGORIES or re.fullmatch(
+        r"http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?", category
+    ):
+        return category
+    return "other"
+
+
 def _account_age_days_at_join(
     account_created_at: datetime | None,
     joined_at: datetime | None,
@@ -1953,7 +1971,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "stats": stats,
             "failed": [{
                 "id": int(row.id), "channel_id": str(row.channel_id), "status": row.status,
-                "attempts": int(row.attempts or 0), "failure": row.last_failure_category,
+                "attempts": int(row.attempts or 0), "failure": _safe_audit_failure_category(row.last_failure_category),
                 "created_at": _iso(row.created_at), "available_at": _iso(row.available_at),
             } for row in failed],
         }
@@ -1992,37 +2010,20 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         if any(any(attempt_value(attempt, field) is missing for field in history_fields)
                for attempt in detail["history"]):
             raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
-        # Failure categories are operational labels, not arbitrary database text.
-        safe_categories = {
-            "forbidden", "not_found", "invalid_channel", "invalid_payload",
-            "timeout", "unknown_outcome", "unexpected_error", "stale_lease_recovered",
-            "manual_retry", "rate_limited",
-        }
-
-        def safe_failure_category(value: object) -> str | None:
-            if value is None:
-                return None
-            category = str(value)
-            if category in safe_categories or re.fullmatch(
-                r"http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?", category
-            ):
-                return category
-            return "other"
-
         # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
         return {
             "outbox_id": int(detail["outbox_id"]),
             "channel_id": str(detail["channel_id"]),
             "status": str(detail["status"]) if detail["status"] in {"pending", "processing", "failed", "delivered"} else "unknown",
             "attempts": int(detail["attempts"]),
-            "failure_category": safe_failure_category(detail["failure_category"]),
+            "failure_category": _safe_audit_failure_category(detail["failure_category"]),
             "created_at": _iso(detail["created_at"]),
             "available_at": _iso(detail["available_at"]),
             "delivered_at": _iso(detail["delivered_at"]),
             "history": [{
                 "attempt_number": int(attempt_value(attempt, "attempt_number")),
                 "outcome": str(attempt_value(attempt, "outcome")) if attempt_value(attempt, "outcome") in {"processing", "delivered", "retry_scheduled", "failed"} else "unknown",
-                "failure_category": safe_failure_category(attempt_value(attempt, "failure_category")),
+                "failure_category": _safe_audit_failure_category(attempt_value(attempt, "failure_category")),
                 "retry_delay_seconds": attempt_value(attempt, "retry_delay_seconds"),
                 "started_at": _iso(attempt_value(attempt, "started_at")),
                 "finished_at": _iso(attempt_value(attempt, "finished_at")),

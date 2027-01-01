@@ -623,6 +623,10 @@ describe("Dashboard audit reliability alert settings", () => {
           attempt_number:3, outcome:"retry_scheduled", failure_category:"rate_limited",
           retry_delay_seconds:12.5, started_at:"2027-01-01T09:01:00Z",
           finished_at:"2027-01-01T09:01:01Z",
+        }, {
+          attempt_number:2, outcome:"failed", failure_category:"internal_key_leak",
+          retry_delay_seconds:null, started_at:"2027-01-01T09:00:00Z",
+          finished_at:"2027-01-01T09:00:01Z",
         }],
         payload:{private:"must never render"},
       });
@@ -643,6 +647,8 @@ describe("Dashboard audit reliability alert settings", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "View attempts" }));
     expect(await screen.findByText(/Attempt 3 · retry_scheduled · rate_limited · Retry delay 12.5s/)).toBeInTheDocument();
+    expect(screen.getByText(/Attempt 2 · failed · other/)).toBeInTheDocument();
+    expect(screen.queryByText(/internal_key_leak/)).not.toBeInTheDocument();
     expect(screen.queryByText("must never render")).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toBe(true);
     const diagnosticsFetchCount = fetchMock.mock.calls.filter(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics")).length;

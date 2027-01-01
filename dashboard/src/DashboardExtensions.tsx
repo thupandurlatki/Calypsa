@@ -156,6 +156,17 @@ function date(value: string | null): string {
   return Number.isFinite(d.getTime()) ? d.toLocaleString() : "Unknown";
 }
 
+const SAFE_AUDIT_FAILURE_CATEGORIES = new Set([
+  "forbidden", "not_found", "invalid_channel", "invalid_payload", "timeout",
+  "unknown_outcome", "unexpected_error", "stale_lease_recovered", "manual_retry", "rate_limited",
+]);
+
+function safeAuditFailureCategory(value: string | null): string | null {
+  if (value === null) return null;
+  return SAFE_AUDIT_FAILURE_CATEGORIES.has(value) || /^http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?$/.test(value)
+    ? value : "other";
+}
+
 function duration(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds)) return "none";
   const total = Math.max(0, Math.floor(seconds));
@@ -541,7 +552,7 @@ export default function DashboardExtensions({ guildId }: Props) {
         history: Array.isArray(raw.history) ? raw.history.slice(0, 20).map(attempt => ({
           attempt_number: attempt.attempt_number,
           outcome: attempt.outcome,
-          failure_category: attempt.failure_category,
+          failure_category: safeAuditFailureCategory(attempt.failure_category),
           retry_delay_seconds: attempt.retry_delay_seconds,
           started_at: attempt.started_at,
           finished_at: attempt.finished_at,
@@ -1218,7 +1229,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                       {detail.error && <span role="alert">{detail.error}</span>}
                       {detail.data && (detail.data.history.length ? detail.data.history.map(attempt=><span key={attempt.attempt_number}>
                         Attempt {attempt.attempt_number} · {attempt.outcome}
-                        {attempt.failure_category ? ` · ${attempt.failure_category}` : ""}
+                        {attempt.failure_category ? ` · ${safeAuditFailureCategory(attempt.failure_category)}` : ""}
                         {attempt.retry_delay_seconds !== null ? ` · Retry delay ${attempt.retry_delay_seconds}s` : ""}
                         {attempt.started_at ? ` · Started ${date(attempt.started_at)}` : ""}
                         {attempt.finished_at ? ` · Finished ${date(attempt.finished_at)}` : ""}
