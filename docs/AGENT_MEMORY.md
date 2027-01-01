@@ -665,3 +665,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `5fd49ed8-4f61-43df-9923-02aa98504b6a`, API `3d7bab7d-887e-40cd-a0ef-ae800a9e440f`, Dashboard `4664352a-c321-4f39-a5c3-ddd136c14ff6`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals. Bot verifier `d6379449-81ab-4983-b8e4-7d35f4c05b5b` zero exception matches/60s; API verifier `e038b1f6-1230-4148-99e5-00bacd45ae34` HTTP 200/database connected (1,013 ms); Dashboard verifier `b33d45d4-c781-4fac-9fbf-6b488e8123fd` displayed SERVER MANAGEMENT.
 - Part 766 complete and deployed. No schema/migration, data deletion or infrastructure mutation.
 - No schema/migration, command/prefix/slash/help, RBAC catalog, audit worker, or lifecycle changes. No data/resource deletion or infrastructure mutation. No paid agent/model/VM/automation used.
+
+
+## Part 767 implementation handoff (2027-01-01)
+
+- Issue #350 / Part 767 hardens the Part 766 audit delivery diagnostics surface against arbitrary database labels and malformed service results.
+- API defines documented failure categories plus bounded `http_100`–`http_599` and optional `_retry_exhausted` labels. Unknown categories/outbox statuses/attempt outcomes normalize to `unknown` in both audit operations and per-notification diagnostics. Statistics maps are normalized and duplicate unknown counts are merged.
+- Diagnostics serialization validates IDs, counts, timestamps, retry delays and history shape; accepts ORM or Mapping attempt records; sorts newest-first and caps at 20. SQLAlchemy errors and malformed service results return generic 503; no payload/raw exception details are exposed. Dashboard independently normalizes categories/statuses/outcomes before rendering.
+- Added service test for newest 20 order; API tests for unknown category/status/outcome aggregation, mixed ORM/mapping history, 404, logs.view-only access, generic 503 and malformed results; Dashboard test for defensive normalization.
+- CI and production verification pending. No schema/migration, retry behavior, data deletion or infrastructure mutation. No paid agent/model/VM/automation used.

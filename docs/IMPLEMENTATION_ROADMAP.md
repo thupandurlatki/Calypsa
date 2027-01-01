@@ -7214,3 +7214,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+### Part 767 — Harden audit delivery diagnostics
+
+- [x] Add a documented allowlist for failure categories and bounded HTTP status labels; sanitize failed rows, statistics maps and per-notification diagnostics in the API.
+- [x] Normalize outbox statuses and attempt outcomes to known labels or `unknown`; apply the same defensive category/status/outcome filtering in the Dashboard before rendering.
+- [x] Validate diagnostics result/history shape, support ORM and mapping records, sort newest-first, and cap serialized attempt history at 20.
+- [x] Convert diagnostics SQLAlchemy errors and malformed service results to a generic 503; retain 404 for missing or non-failed rows and `logs.view` authorization.
+- [x] Add API/UI regressions for unknown categories, statuses and outcomes, HTTP category bounds, mixed history shapes, newest-first top 20, malformed results, generic 503 and no raw exception leakage.
+- [ ] Full CI and production verification.
