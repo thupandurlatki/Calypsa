@@ -7238,9 +7238,9 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [ ] Production rollout and API/Dashboard runtime verification remain blocked by Railway's free/trial deployment pause; latest attempt returned `Deploys on free and trial plans are paused temporarily. Please try again later.` Current live services remain on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
 
 
-### Part 769 — Dashboard Operations action isolation (implementation in review)
+### Part 769 — Dashboard Operations action isolation (merged; production rollout pending)
 
 - Issue #356 / branch `fix/part-769-dashboard-operations-action-isolation`.
 - Extend Part 768's guild-switch isolation from background refreshes to every in-flight Dashboard Operations action: backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve, and moderation case-note read/write/refresh.
 - A guild-generation guard now prevents stale success, error and finalizer paths from mutating the newly selected server's UI or an unmounted component. Guild changes and effect cleanup invalidate pending actions and clear the shared busy state. Submitted requests remain scoped to the original guild and are neither cancelled nor automatically replayed.
-- Added regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. CI and production rollout are pending; do not mark complete until CI passes. No schema/migration, command, RBAC, audit worker, data deletion or infrastructure change.
+- Added regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway production rollout and runtime verification remain pending. No schema/migration, command, RBAC, audit worker, data deletion or infrastructure change.
