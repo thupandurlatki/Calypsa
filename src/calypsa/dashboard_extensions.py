@@ -1980,7 +1980,15 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "attempt_number", "outcome", "failure_category",
             "retry_delay_seconds", "started_at", "finished_at",
         )
-        if any(any(not hasattr(attempt, field) for field in history_fields) for attempt in detail["history"]):
+        missing = object()
+
+        def attempt_value(attempt: object, field: str) -> object:
+            if isinstance(attempt, dict):
+                return attempt.get(field, missing)
+            return getattr(attempt, field, missing)
+
+        if any(any(attempt_value(attempt, field) is missing for field in history_fields)
+               for attempt in detail["history"]):
             raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
         # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
         return {
@@ -1993,12 +2001,12 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "available_at": _iso(detail["available_at"]),
             "delivered_at": _iso(detail["delivered_at"]),
             "history": [{
-                "attempt_number": int(attempt.attempt_number),
-                "outcome": str(attempt.outcome),
-                "failure_category": attempt.failure_category,
-                "retry_delay_seconds": attempt.retry_delay_seconds,
-                "started_at": _iso(attempt.started_at),
-                "finished_at": _iso(attempt.finished_at),
+                "attempt_number": int(attempt_value(attempt, "attempt_number")),
+                "outcome": str(attempt_value(attempt, "outcome")),
+                "failure_category": attempt_value(attempt, "failure_category"),
+                "retry_delay_seconds": attempt_value(attempt, "retry_delay_seconds"),
+                "started_at": _iso(attempt_value(attempt, "started_at")),
+                "finished_at": _iso(attempt_value(attempt, "finished_at")),
             } for attempt in detail["history"]],
         }
 

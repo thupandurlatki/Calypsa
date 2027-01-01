@@ -5387,6 +5387,11 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         retry_delay_seconds=12.5, started_at=created_at, finished_at=created_at,
         exception_text="private exception must not leak",
     )
+    mapping_attempt = {
+        "attempt_number": 2, "outcome": "failed", "failure_category": "forbidden",
+        "retry_delay_seconds": None, "started_at": created_at, "finished_at": None,
+        "exception_text": "mapping exception must not leak",
+    }
 
     async def notification_diagnostics(_service, guild_id, outbox_id):
         calls.append(("diagnostics", guild_id, outbox_id))
@@ -5396,7 +5401,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
             "outbox_id": 17, "channel_id": 123, "status": "failed", "attempts": 3,
             "failure_category": "forbidden", "created_at": created_at,
             "available_at": created_at, "delivered_at": None,
-            "history": [attempt],
+            "history": [attempt, mapping_attempt],
             "payload": {"private": "must-not-leak"},
         }
 
@@ -5482,9 +5487,14 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
             "attempt_number": 3, "outcome": "retry_scheduled",
             "failure_category": "rate_limited", "retry_delay_seconds": 12.5,
             "started_at": created_at.isoformat(), "finished_at": created_at.isoformat(),
+        }, {
+            "attempt_number": 2, "outcome": "failed",
+            "failure_category": "forbidden", "retry_delay_seconds": None,
+            "started_at": created_at.isoformat(), "finished_at": None,
         }],
     }
     assert "must-not-leak" not in detail_response.text
+    assert "mapping exception must not leak" not in detail_response.text
     assert "payload" not in detail_response.json()
     assert "private exception must not leak" not in detail_response.text
     assert missing_detail.status_code == 404

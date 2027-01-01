@@ -613,7 +613,7 @@ describe("Dashboard audit reliability alert settings", () => {
     };
     const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
-      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...auditCapabilities, audit_manage: false });
       if (url.endsWith("/audit/operations")) return jsonResponse(failedAuditData);
       if (url.endsWith("/audit/notifications/17/diagnostics")) return jsonResponse({
         outbox_id:17, channel_id:"555", status:"failed", attempts:3,
@@ -638,6 +638,7 @@ describe("Dashboard audit reliability alert settings", () => {
     render(<DashboardExtensions guildId="100" />);
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByText("Notification #17 · forbidden")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/audit/notifications/17/diagnostics"))).toBe(false);
 
     fireEvent.click(screen.getByRole("button", { name: "View attempts" }));
