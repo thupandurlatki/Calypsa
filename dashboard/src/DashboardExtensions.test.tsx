@@ -472,7 +472,7 @@ describe("Dashboard audit reliability alert settings", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "View delivery attempts for notification 77" }));
     expect(await screen.findByText("Attempt 2 · failed")).toBeInTheDocument();
-    expect(screen.getByText("other")).toBeInTheDocument();
+    expect(screen.getByText(/other\s+· Started/)).toBeInTheDocument();
     expect(screen.queryByText("internal_key_leak")).not.toBeInTheDocument();
     expect(screen.getByText("Retry delay: 30s")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/audit/notifications/77/diagnostics"), expect.anything());
