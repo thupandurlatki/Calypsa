@@ -713,3 +713,12 @@ No data, backups, branches, services or database records deleted.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals; Bot/API/Dashboard verifiers all VERIFIED (IDs and proof in README/AGENT_MEMORY).
 - Part 766 complete and deployed. No schema/migration, data deletion or infrastructure mutation.
 - No schema, migration, command/RBAC semantics, audit worker/lifecycle, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
+
+
+## Part 767 — implementation handoff (2027-01-01)
+
+- Issue #350 hardens the Part 766 audit delivery diagnostics surface: allowlisted failure categories, bounded HTTP status labels, safe status/outcome labels, defensive Dashboard normalization, shape validation, newest-first 20-attempt cap and generic 503 errors.
+- Service query already orders attempt history newest-first and has the `ix_audit_attempt_outbox_id` index; no schema or migration is needed. ORM and Mapping rows are supported by the API serializer.
+- Tests cover unknown category/status/outcome aggregation, mixed history representations, 20-row ordering, malformed results, generic SQLAlchemy 503, 404 and logs.view authorization.
+- CI and production API/Dashboard verification pending. Do not mark Part 767 release-complete until all checks pass.
+- No retry behavior, schema, migration, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.

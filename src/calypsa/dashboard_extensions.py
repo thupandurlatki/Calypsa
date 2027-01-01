@@ -3,9 +3,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import re
 import unicodedata
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 from urllib.parse import quote
@@ -254,6 +256,140 @@ def _snowflake(value: str | None, field: str) -> int | None:
     ):
         raise HTTPException(status_code=422, detail=f"{field} must be a valid Discord ID.")
     return int(value)
+
+
+_AUDIT_FAILURE_CATEGORIES = frozenset({
+    "forbidden", "not_found", "timeout", "unexpected_error", "invalid_channel",
+    "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry",
+    "rate_limited", "http_unknown",
+})
+_AUDIT_HTTP_FAILURE_CATEGORY = re.compile(r"^http_(\d{3})(_retry_exhausted)?$")
+_AUDIT_OUTBOX_STATUSES = frozenset({"pending", "processing", "failed", "delivered"})
+_AUDIT_ATTEMPT_OUTCOMES = frozenset({"processing", "delivered", "retry_scheduled", "failed", "interrupted"})
+
+
+def _safe_audit_failure_category(value: object) -> str:
+    """Return only documented audit failure labels or bounded HTTP status labels."""
+    if not isinstance(value, str):
+        return "unknown"
+    category = value.strip().lower()
+    if category in _AUDIT_FAILURE_CATEGORIES:
+        return category
+    match = _AUDIT_HTTP_FAILURE_CATEGORY.fullmatch(category)
+    if match is None:
+        return "unknown"
+    status = int(match.group(1))
+    if not 100 <= status <= 599:
+        return "unknown"
+    return f"http_{status}{match.group(2) or ''}"
+
+
+def _safe_audit_label(value: object, allowed: frozenset[str]) -> str:
+    if not isinstance(value, str):
+        return "unknown"
+    normalized = value.strip().lower()
+    return normalized if normalized in allowed else "unknown"
+
+
+def _safe_audit_count_map(value: object, normalize) -> dict[str, int]:
+    if not isinstance(value, Mapping):
+        raise ValueError("Audit statistics map is invalid.")
+    normalized: dict[str, int] = {}
+    for key, count in value.items():
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ValueError("Audit statistics count is invalid.")
+        label = normalize(key)
+        normalized[label] = normalized.get(label, 0) + count
+    return normalized
+
+
+def _safe_audit_statistics(value: object) -> dict[str, object]:
+    if not isinstance(value, Mapping):
+        raise ValueError("Audit statistics are invalid.")
+    result = dict(value)
+    result["statuses"] = _safe_audit_count_map(
+        value.get("statuses"), lambda item: _safe_audit_label(item, _AUDIT_OUTBOX_STATUSES),
+    )
+    result["failures"] = _safe_audit_count_map(value.get("failures"), _safe_audit_failure_category)
+    result["attempts"] = _safe_audit_count_map(
+        value.get("attempts"), lambda item: _safe_audit_label(item, _AUDIT_ATTEMPT_OUTCOMES),
+    )
+    return result
+
+
+def _audit_diagnostic_field(record: object, name: str) -> object:
+    if isinstance(record, Mapping):
+        return record.get(name)
+    return getattr(record, name, None)
+
+
+def _strict_audit_integer(value: object, *, minimum: int = 0) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise ValueError("Audit diagnostic integer is invalid.")
+    return value
+
+
+def _audit_timestamp(value: object) -> str | None:
+    if value is None:
+        return None
+    if not isinstance(value, datetime):
+        raise ValueError("Audit diagnostic timestamp is invalid.")
+    return _iso(value)
+
+
+def _serialize_audit_notification_diagnostics(
+    diagnostics: object, requested_outbox_id: int,
+) -> dict[str, object]:
+    if not isinstance(diagnostics, Mapping) or diagnostics.get("status") != "failed":
+        raise ValueError("Audit diagnostic result is invalid.")
+    outbox_id = _strict_audit_integer(diagnostics.get("outbox_id"), minimum=1)
+    channel_id = _strict_audit_integer(diagnostics.get("channel_id"), minimum=1)
+    attempts = _strict_audit_integer(diagnostics.get("attempts"), minimum=0)
+    if outbox_id != requested_outbox_id:
+        raise ValueError("Audit diagnostic scope is invalid.")
+    history = diagnostics.get("history")
+    if not isinstance(history, (list, tuple)):
+        raise ValueError("Audit diagnostic history is invalid.")
+    serialized_history = []
+    for attempt in history:
+        attempt_id = _strict_audit_integer(_audit_diagnostic_field(attempt, "id"), minimum=1)
+        attempt_number = _strict_audit_integer(
+            _audit_diagnostic_field(attempt, "attempt_number"), minimum=1,
+        )
+        retry_delay = _audit_diagnostic_field(attempt, "retry_delay_seconds")
+        if retry_delay is not None:
+            if isinstance(retry_delay, bool) or not isinstance(retry_delay, (int, float)):
+                raise ValueError("Audit retry delay is invalid.")
+            if not math.isfinite(float(retry_delay)) or retry_delay < 0:
+                raise ValueError("Audit retry delay is invalid.")
+            retry_delay = float(retry_delay)
+        serialized_history.append({
+            "id": attempt_id,
+            "attempt_number": attempt_number,
+            "outcome": _safe_audit_label(
+                _audit_diagnostic_field(attempt, "outcome"), _AUDIT_ATTEMPT_OUTCOMES,
+            ),
+            "failure_category": _safe_audit_failure_category(
+                _audit_diagnostic_field(attempt, "failure_category"),
+            ) if _audit_diagnostic_field(attempt, "failure_category") is not None else None,
+            "retry_delay_seconds": retry_delay,
+            "started_at": _audit_timestamp(_audit_diagnostic_field(attempt, "started_at")),
+            "finished_at": _audit_timestamp(_audit_diagnostic_field(attempt, "finished_at")),
+        })
+    serialized_history.sort(key=lambda attempt: attempt["id"], reverse=True)
+    serialized_history = serialized_history[:20]
+    return {
+        "outbox_id": outbox_id,
+        "channel_id": str(channel_id),
+        "status": _safe_audit_label(diagnostics.get("status"), _AUDIT_OUTBOX_STATUSES),
+        "attempts": attempts,
+        "failure_category": _safe_audit_failure_category(diagnostics.get("failure_category"))
+            if diagnostics.get("failure_category") is not None else None,
+        "created_at": _audit_timestamp(diagnostics.get("created_at")),
+        "available_at": _audit_timestamp(diagnostics.get("available_at")),
+        "delivered_at": _audit_timestamp(diagnostics.get("delivered_at")),
+        "history": serialized_history,
+    }
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -1936,11 +2072,16 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
         if not permissions.get("logs.view", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
-        async with db.session() as session:
-            service = AuditLogService(session)
-            settings = await service.get_settings(guild_id)
-            stats = await service.notification_statistics(guild_id)
-            failed = await service.failed_notifications(guild_id, limit=25)
+        try:
+            async with db.session() as session:
+                service = AuditLogService(session)
+                settings = await service.get_settings(guild_id)
+                stats = _safe_audit_statistics(await service.notification_statistics(guild_id))
+                failed = await service.failed_notifications(guild_id, limit=25)
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Audit notification operations are temporarily unavailable.") from None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=503, detail="Audit notification operations are temporarily unavailable.") from None
         return {
             "settings": {
                 "log_channel_id": str(settings.log_channel_id) if settings and settings.log_channel_id else None,
@@ -1952,8 +2093,9 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             },
             "stats": stats,
             "failed": [{
-                "id": int(row.id), "channel_id": str(row.channel_id), "status": row.status,
-                "attempts": int(row.attempts or 0), "failure": row.last_failure_category,
+                "id": int(row.id), "channel_id": str(row.channel_id), "status": _safe_audit_label(row.status, _AUDIT_OUTBOX_STATUSES),
+                "attempts": int(row.attempts or 0), "failure": _safe_audit_failure_category(row.last_failure_category)
+                    if row.last_failure_category is not None else None,
                 "created_at": _iso(row.created_at), "available_at": _iso(row.available_at),
             } for row in failed],
         }
@@ -1965,29 +2107,17 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         db, _actor_id, _guild, permissions = await dashboard_access(request, guild_id, ("logs.view",))
         if not permissions.get("logs.view", False):
             raise HTTPException(status_code=403, detail="Missing Calypsa permission: logs.view.")
-        async with db.session() as session:
-            diagnostics = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
-        if diagnostics is None or diagnostics.get("status") != "failed":
+        try:
+            async with db.session() as session:
+                diagnostics = await AuditLogService(session).notification_diagnostics(guild_id, outbox_id)
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are temporarily unavailable.") from None
+        if diagnostics is None or not isinstance(diagnostics, Mapping) or diagnostics.get("status") != "failed":
             raise HTTPException(status_code=404, detail="Failed audit notification not found.")
-        return {
-            "outbox_id": int(diagnostics["outbox_id"]),
-            "channel_id": str(diagnostics["channel_id"]),
-            "status": str(diagnostics["status"]),
-            "attempts": int(diagnostics["attempts"]),
-            "failure_category": diagnostics["failure_category"],
-            "created_at": _iso(diagnostics["created_at"]),
-            "available_at": _iso(diagnostics["available_at"]),
-            "delivered_at": _iso(diagnostics["delivered_at"]),
-            "history": [{
-                "id": int(attempt.id),
-                "attempt_number": int(attempt.attempt_number),
-                "outcome": str(attempt.outcome),
-                "failure_category": attempt.failure_category,
-                "retry_delay_seconds": attempt.retry_delay_seconds,
-                "started_at": _iso(attempt.started_at),
-                "finished_at": _iso(attempt.finished_at),
-            } for attempt in diagnostics["history"]],
-        }
+        try:
+            return _serialize_audit_notification_diagnostics(diagnostics, outbox_id)
+        except (AttributeError, KeyError, TypeError, ValueError):
+            raise HTTPException(status_code=503, detail="Audit notification diagnostics are temporarily unavailable.") from None
 
     @app.put("/api/v1/guilds/{guild_id}/audit/settings", tags=["dashboard"])
     async def update_dashboard_audit_settings(guild_id: int, payload: AuditSettingsPayload, request: Request) -> dict[str, object]:

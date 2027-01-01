@@ -2038,3 +2038,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR CI #53130446762 and post-merge CI #53130699785 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,637 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings. Review concerns were checked: actual dashboard access validates current Discord guild membership, `logs.manage` without `logs.view` is denied, and the diagnostics cache is cleared on guild switches (regression added).
 - [x] Railway Bot/API/Dashboard/PostgreSQL deployments SUCCESS; 4/4 services online, one replica each, zero warnings/criticals. Bot/API/Dashboard verifiers VERIFIED (IDs/evidence in README and AGENT_MEMORY).
+
+
+## Part 767 — Harden audit delivery diagnostics
+
+- [x] Failure categories are normalized to the documented allowlist or bounded HTTP status labels; unknown database strings become `unknown`.
+- [x] Outbox status and attempt outcome labels are normalized in API responses and defensively again in Dashboard rendering.
+- [x] Diagnostics validates result/history shape, supports mapping and ORM rows, sorts newest-first and caps history at 20.
+- [x] SQLAlchemy failures and malformed diagnostics results return a generic 503; missing/non-failed rows remain 404; payload and internal exception details remain excluded.
+- [x] API/UI/service regressions added for the security and resilience boundaries.
+- [ ] PR CI and production API/Dashboard verification.

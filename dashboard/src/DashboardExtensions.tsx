@@ -85,8 +85,80 @@ type AuditData = {
     reliability_reservation:{state:string; age_seconds:number|null; lease_seconds:number};
   };
   stats: AuditStatistics;
-  failed: { id:number; channel_id:string; attempts:number; failure:string|null; created_at:string|null }[];
+  failed: { id:number; channel_id:string; status:string; attempts:number; failure:string|null; created_at:string|null; available_at:string|null }[];
 };
+
+const AUDIT_FAILURE_CATEGORIES = new Set([
+  "forbidden", "not_found", "timeout", "unexpected_error", "invalid_channel",
+  "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry", "rate_limited", "http_unknown",
+]);
+const AUDIT_OUTBOX_STATUSES = new Set(["pending", "processing", "failed", "delivered"]);
+const AUDIT_ATTEMPT_OUTCOMES = new Set(["processing", "delivered", "retry_scheduled", "failed", "interrupted"]);
+
+function safeAuditFailureCategory(value: unknown): string {
+  if (typeof value !== "string") return "unknown";
+  const category = value.trim().toLowerCase();
+  if (AUDIT_FAILURE_CATEGORIES.has(category)) return category;
+  const match = /^http_(\d{3})(_retry_exhausted)?$/.exec(category);
+  if (!match) return "unknown";
+  const status = Number(match[1]);
+  return status >= 100 && status <= 599 ? `http_${status}${match[2] ?? ""}` : "unknown";
+}
+
+function safeAuditLabel(value: unknown, allowed: Set<string>): string {
+  if (typeof value !== "string") return "unknown";
+  const normalized = value.trim().toLowerCase();
+  return allowed.has(normalized) ? normalized : "unknown";
+}
+
+function normalizeAuditCounts(
+  value: Record<string, number>,
+  normalize: (label: unknown) => string,
+): Record<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Audit statistics map is invalid.");
+  }
+  const result: Record<string, number> = {};
+  for (const [key, count] of Object.entries(value)) {
+    if (typeof count !== "number" || !Number.isSafeInteger(count) || count < 0) {
+      throw new Error("Audit statistics count is invalid.");
+    }
+    const label = normalize(key);
+    result[label] = (result[label] ?? 0) + count;
+  }
+  return result;
+}
+
+function normalizeAuditData(value: AuditData | null): AuditData | null {
+  if (!value) return null;
+  return {
+    ...value,
+    stats: {
+      ...value.stats,
+      statuses: normalizeAuditCounts(value.stats.statuses, key => safeAuditLabel(key, AUDIT_OUTBOX_STATUSES)),
+      failures: normalizeAuditCounts(value.stats.failures, safeAuditFailureCategory),
+      attempts: normalizeAuditCounts(value.stats.attempts, key => safeAuditLabel(key, AUDIT_ATTEMPT_OUTCOMES)),
+    },
+    failed: (Array.isArray(value.failed) ? value.failed : []).map(item => ({
+      ...item,
+      status: safeAuditLabel(item.status, AUDIT_OUTBOX_STATUSES),
+      failure: item.failure === null ? null : safeAuditFailureCategory(item.failure),
+    })),
+  };
+}
+
+function normalizeAuditNotificationDiagnostics(value: AuditNotificationDiagnostics): AuditNotificationDiagnostics {
+  return {
+    ...value,
+    status: safeAuditLabel(value.status, AUDIT_OUTBOX_STATUSES),
+    failure_category: value.failure_category === null ? null : safeAuditFailureCategory(value.failure_category),
+    history: (Array.isArray(value.history) ? value.history : []).map(attempt => ({
+      ...attempt,
+      outcome: safeAuditLabel(attempt.outcome, AUDIT_ATTEMPT_OUTCOMES),
+      failure_category: attempt.failure_category === null ? null : safeAuditFailureCategory(attempt.failure_category),
+    })),
+  };
+}
 
 type QuarantineData = {
   settings:{role_id:string|null; min_age_days:number|null; enabled:boolean};
@@ -290,6 +362,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
     );
     setBusy(true); setError("");
+    setAuditDiagnosticsOpenId(null);
+    setAuditDiagnosticsById({});
+    setAuditDiagnosticsLoadingId(null);
+    setAuditDiagnosticsError("");
     try {
       const caps = (
         activeGuildIdRef.current === requestedGuildId && loadedGuildId === requestedGuildId
@@ -350,8 +426,9 @@ export default function DashboardExtensions({ guildId }: Props) {
       setAutoroleRole(normalizedRolesData?.autorole ?? "");
       setPersistentRolesEnabled((rolesData as RoleData | null)?.persistent_roles?.enabled ?? false);
       setRecovery(recoveryData as RecoveryData | null);
-      setAudit(auditData as AuditData | null);
-      const auditSettings = (auditData as AuditData | null)?.settings;
+      const normalizedAuditData = normalizeAuditData(auditData as AuditData | null);
+      setAudit(normalizedAuditData);
+      const auditSettings = normalizedAuditData?.settings;
       setAuditChannel(auditSettings?.log_channel_id ?? "");
       setRetentionDays(String(auditSettings?.retention_days ?? 365));
       setReliabilityAlertsEnabled(auditSettings?.reliability_alerts_enabled ?? false);
@@ -521,6 +598,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   }
 
   async function toggleAuditNotificationDiagnostics(outboxId: number) {
+    const requestedGuildId = guildId;
+    if (activeGuildIdRef.current !== requestedGuildId) return;
+    const requestVersion = refreshVersionRef.current;
     if (auditDiagnosticsOpenId === outboxId) {
       setAuditDiagnosticsOpenId(null);
       setAuditDiagnosticsError("");
@@ -529,21 +609,22 @@ export default function DashboardExtensions({ guildId }: Props) {
     setAuditDiagnosticsOpenId(outboxId);
     setAuditDiagnosticsError("");
     if (auditDiagnosticsById[outboxId]) return;
-    const requestedGuildId = guildId;
     setAuditDiagnosticsLoadingId(outboxId);
     try {
-      const details = await request<AuditNotificationDiagnostics>(
+      const details = normalizeAuditNotificationDiagnostics(await request<AuditNotificationDiagnostics>(
         base + "/audit/notifications/" + outboxId + "/diagnostics",
-      );
-      if (activeGuildIdRef.current === requestedGuildId) {
+      ));
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
         setAuditDiagnosticsById(current => ({ ...current, [outboxId]: details }));
       }
     } catch (reason) {
-      if (activeGuildIdRef.current === requestedGuildId) {
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
         setAuditDiagnosticsError(reason instanceof Error ? reason.message : "Delivery diagnostics could not be loaded.");
       }
     } finally {
-      if (activeGuildIdRef.current === requestedGuildId) setAuditDiagnosticsLoadingId(null);
+      if (activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === requestVersion) {
+        setAuditDiagnosticsLoadingId(null);
+      }
     }
   }
 
