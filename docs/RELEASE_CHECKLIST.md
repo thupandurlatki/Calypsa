@@ -2071,4 +2071,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Dashboard tests/build and all CI jobs pass (PR CI #53151795760; 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL restore integration, Dashboard, security-quality and container builds passed).
 - [x] PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`; release documentation synchronized.
 - [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
-- [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
+
+
+## Part 770 — Release documentation reconciliation
+
+- [x] Update the README implementation milestone and dashboard isolation summary through Part 769.
+- [x] Reconcile the implementation roadmap and shared agent handoff with the merged Part 769 implementation and actual Railway production baseline.
+- [x] Remove the duplicate Part 769 Railway-pending checklist line; preserve the single outstanding rollout requirement.
+- [ ] Run PR and post-merge CI; verify the latest `main` commit.
+- [ ] Deploy the existing Bot, API and Dashboard services to the existing production environment; do not alter PostgreSQL, variables, volumes or billing.
+- [ ] Verify deployment SUCCESS and production health before marking rollout complete.
