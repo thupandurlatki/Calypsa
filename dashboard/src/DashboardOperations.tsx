@@ -212,6 +212,7 @@ export default function DashboardOperations({
     setRunAt("");
     setRequiresApproval(!canSchedule && canRequestSchedule);
     return () => {
+      guildGeneration.current += 1;
       loadGeneration.current += 1;
     };
     // Guild-scoped operation state must never survive a server switch.
