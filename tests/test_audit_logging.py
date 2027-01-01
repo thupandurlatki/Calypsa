@@ -815,7 +815,7 @@ async def test_outbox_diagnostics_are_guild_scoped_and_stats_aggregate_statuses(
             service = AuditLogService(session)
             detail = await service.notification_diagnostics(11, ids[0])
             assert detail is not None and detail["status"] == "failed"
-            assert detail["history"][0].failure_category == "forbidden"
+            assert detail["history"][0]["failure_category"] == "forbidden"
             assert await service.notification_diagnostics(11, ids[2]) is None
             stats = await service.notification_statistics(11)
             assert stats["statuses"] == {"failed": 1, "delivered": 1}
