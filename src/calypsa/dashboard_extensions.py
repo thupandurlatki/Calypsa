@@ -261,7 +261,7 @@ def _snowflake(value: str | None, field: str) -> int | None:
 _AUDIT_FAILURE_CATEGORIES = frozenset({
     "forbidden", "not_found", "timeout", "unexpected_error", "invalid_channel",
     "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry",
-    "http_unknown",
+    "rate_limited", "http_unknown",
 })
 _AUDIT_HTTP_FAILURE_CATEGORY = re.compile(r"^http_(\d{3})(_retry_exhausted)?$")
 _AUDIT_OUTBOX_STATUSES = frozenset({"pending", "processing", "failed", "delivered"})

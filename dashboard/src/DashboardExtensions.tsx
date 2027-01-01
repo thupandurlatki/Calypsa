@@ -90,7 +90,7 @@ type AuditData = {
 
 const AUDIT_FAILURE_CATEGORIES = new Set([
   "forbidden", "not_found", "timeout", "unexpected_error", "invalid_channel",
-  "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry", "http_unknown",
+  "invalid_payload", "unknown_outcome", "stale_lease_recovered", "manual_retry", "rate_limited", "http_unknown",
 ]);
 const AUDIT_OUTBOX_STATUSES = new Set(["pending", "processing", "failed", "delivered"]);
 const AUDIT_ATTEMPT_OUTCOMES = new Set(["processing", "delivered", "retry_scheduled", "failed", "interrupted"]);
