@@ -724,3 +724,11 @@ No data, backups, branches, services or database records deleted.
 - The merged implementation also includes the metadata-only SQL projection, safe `rate_limited` category, strict malformed-count rejection, and refresh-version guards against stale diagnostic responses.
 - Railway rejected latest-commit deploy requests because deployments on free and trial plans are temporarily paused; no new deployment was created. Current live Bot/API/Dashboard remain on prior commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; 4/4 services are online, one replica each, zero warnings/criticals and no pending work. Do not mark Part 767 production-complete until Railway rollout and API/Dashboard runtime verification succeed.
 - No retry behavior, schema, migration, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
+
+
+## Part 768 — in progress (2027-01-01)
+
+- Issue #354 / branch `fix/part-768-dashboard-operations-guild-isolation`.
+- Fixes stale guild-scoped Dashboard Operations state after server switching and ignores late results from superseded requests. Resets backups, scheduled jobs/health, massban requests, case-note state, drafts, previews and restore authorization on guild changes.
+- Added regressions for switching guilds and a delayed response from the previous guild. Dashboard tests/build and full CI are pending; do not claim deployment until verified.
+- No schema/migration, command/prefix/slash/help/RBAC semantics, data deletion or infrastructure mutation.
