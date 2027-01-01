@@ -2762,3 +2762,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Removes a duplicated unchecked Railway rollout entry without changing the underlying deployment state or historical records.
 - PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs. Free GitHub Gemini/Nemotron reviews found no actionable findings.
 - Railway rejected redeploys of the existing Bot/API/Dashboard services with `Deploys on free and trial plans are paused temporarily. Please try again later.` Production remains on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services are healthy, with zero warnings, recent failures or pending work. Parts 767–769 remain production-pending. Do not upgrade the plan or incur paid usage to bypass this block.
+
+
+### Part 771 — Fix duplicate React keys in Dashboard panel siblings
+- Corrected duplicate sibling keys on `DashboardOperations` and `DashboardExtensions` by giving each component a distinct guild-scoped key namespace, preserving remount-on-guild-change behavior.
+- Retained the stable `GuildAvatar` key; it was not the source of the warning.
+- Added a regression assertion to the async guild-switch test. Dashboard CI build/test logs now contain zero `Encountered two children with the same key` warnings.
+- PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
+- Production rollout remains pending because Railway continues to pause free/trial deployments. The shipped milestone marker remains Part 766 until Parts 767–771 are deployed and runtime-verified.
