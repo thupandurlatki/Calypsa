@@ -726,7 +726,7 @@ No data, backups, branches, services or database records deleted.
 - No retry behavior, schema, migration, data deletion or infrastructure mutation. No paid agents/models/VMs/automations used.
 
 
-## Part 768 — in progress (2027-01-01)
+## Part 768 — merged and CI-verified; production rollout blocked (2027-01-01)
 
 - Issue #354 / branch `fix/part-768-dashboard-operations-guild-isolation`.
 - Fixes stale guild-scoped Dashboard Operations state after server switching and ignores late results from superseded requests. Resets backups, scheduled jobs/health, massban requests, case-note state, drafts, previews and restore authorization on guild changes.
