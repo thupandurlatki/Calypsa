@@ -2698,3 +2698,8 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 ### Part 763 — Dashboard audit notification reliability telemetry
 
 - Fixed the Dashboard's stale audit-statistics mapping: queue counters now read the nested API status counts, and the panel displays delivered/total counts, failure rate, oldest queue ages, active alert signals, top failure categories and attempt outcomes. No serialized audit payloads or new mutation controls are exposed. PR #341 merged; CI and production verification passed.
+
+
+### Part 764 — Dashboard audit operations API contract regression
+
+- Added a FastAPI route-level regression for `GET /api/v1/guilds/{guild_id}/audit/operations`. It verifies the nested reliability statistics shape passes through unchanged, the failed-notification query remains bounded to 25 metadata rows, settings defaults stay stable, and guilds without `logs.view` are denied. No endpoint, API contract, schema or Dashboard behavior change. Validation is in progress.

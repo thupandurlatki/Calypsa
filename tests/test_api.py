@@ -5342,3 +5342,96 @@ async def test_dashboard_guild_state_preserves_unlocked_lock_with_queued_waiter(
     assert locks.get("pending") is lock
     await waiter
     lock.release()
+
+
+
+@pytest.mark.asyncio
+async def test_dashboard_audit_operations_preserves_nested_reliability_statistics_contract(monkeypatch):
+    from calypsa.audit_logging import AuditLogService
+
+    expected_stats = {
+        "statuses": {"pending": 2, "processing": 1, "failed": 3, "delivered": 4},
+        "failures": {"forbidden": 2, "rate_limited": 1},
+        "attempts": {"failed": 3, "retry_scheduled": 2},
+        "total": 10,
+        "failure_rate_percent": 30.0,
+        "pending_age_seconds": 95,
+        "processing_age_seconds": 145,
+        "alerts": ["terminal_failures", "pending_backlog", "stalled_processing"],
+    }
+    calls = []
+
+    async def notification_statistics(_service, guild_id):
+        calls.append(("statistics", guild_id))
+        return expected_stats
+
+    async def failed_notifications(_service, guild_id, limit=10):
+        calls.append(("failed", guild_id, limit))
+        return []
+
+    monkeypatch.setattr(AuditLogService, "notification_statistics", notification_statistics)
+    monkeypatch.setattr(AuditLogService, "failed_notifications", failed_notifications)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/oauth2/token":
+            return httpx.Response(200, json={
+                "access_token": "audit-operations-access",
+                "refresh_token": "audit-operations-refresh",
+                "expires_in": 3600,
+            })
+        if request.url.path == "/api/users/@me":
+            return httpx.Response(200, json={"id": "123456789", "username": "audit-operations-owner"})
+        if request.url.path == "/api/users/@me/guilds":
+            return httpx.Response(200, json=[
+                {"id": "777", "name": "Audit Guild", "owner": True, "permissions": "0"},
+                {"id": "778", "name": "No Audit Access", "owner": False, "permissions": "32"},
+            ])
+        return httpx.Response(404)
+
+    databases: list[FakeDatabase] = []
+
+    def database_factory(url: str) -> FakeDatabase:
+        database = FakeDatabase(url)
+        databases.append(database)
+        return database
+
+    app = create_app(
+        oauth_client_id="client-id",
+        oauth_client_secret="client-secret",
+        oauth_redirect_uri="https://dashboard.example.com/auth/discord/callback",
+        session_secret="test-session-secret-with-enough-entropy",
+        oauth_transport=httpx.MockTransport(handler),
+        database_url="postgresql://localhost/calypsa",
+        database_factory=database_factory,
+        session_store_factory=FakeSessionStore,
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://dashboard.example.com",
+        ) as client:
+            login = await client.get("/auth/discord/login", follow_redirects=False)
+            await client.get(
+                "/auth/discord/callback",
+                params={"code": "audit-operations-code", "state": login.cookies["calypsa_oauth_state"]},
+                follow_redirects=False,
+            )
+            response = await client.get("/api/v1/guilds/777/audit/operations")
+            denied = await client.get("/api/v1/guilds/778/audit/operations")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["stats"] == expected_stats
+    assert payload["failed"] == []
+    assert payload["settings"] == {
+        "log_channel_id": None,
+        "enabled": False,
+        "retention_days": 365,
+        "reliability_alerts_enabled": False,
+        "reliability_cooldown_seconds": 900,
+        "reliability_reservation": {
+            "state": "not reserved", "age_seconds": None, "lease_seconds": 180,
+        },
+    }
+    assert denied.status_code == 403
+    assert calls == [("statistics", 777), ("failed", 777, 25)]
