@@ -1976,6 +1976,8 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         }
         if not isinstance(detail, dict) or not required.issubset(detail) or not isinstance(detail["history"], list):
             raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
+        if detail["status"] != "failed":
+            raise HTTPException(status_code=404, detail="Failed audit notification not found.")
         history_fields = (
             "attempt_number", "outcome", "failure_category",
             "retry_delay_seconds", "started_at", "finished_at",

@@ -5395,10 +5395,11 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
 
     async def notification_diagnostics(_service, guild_id, outbox_id):
         calls.append(("diagnostics", guild_id, outbox_id))
-        if guild_id != 777 or outbox_id != 17:
+        if guild_id != 777 or outbox_id not in {17, 19}:
             return None
         return {
-            "outbox_id": 17, "channel_id": 123, "status": "failed", "attempts": 3,
+            "outbox_id": outbox_id, "channel_id": 123,
+            "status": "failed" if outbox_id == 17 else "delivered", "attempts": 3,
             "failure_category": "forbidden", "created_at": created_at,
             "available_at": created_at, "delivered_at": None,
             "history": [attempt, mapping_attempt],
@@ -5456,6 +5457,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
             denied = await client.get("/api/v1/guilds/778/audit/operations")
             detail_response = await client.get("/api/v1/guilds/777/audit/notifications/17/diagnostics")
             missing_detail = await client.get("/api/v1/guilds/777/audit/notifications/18/diagnostics")
+            delivered_detail = await client.get("/api/v1/guilds/777/audit/notifications/19/diagnostics")
             denied_detail = await client.get("/api/v1/guilds/778/audit/notifications/17/diagnostics")
 
     assert response.status_code == 200
@@ -5498,8 +5500,10 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
     assert "payload" not in detail_response.json()
     assert "private exception must not leak" not in detail_response.text
     assert missing_detail.status_code == 404
+    assert delivered_detail.status_code == 404
     assert denied_detail.status_code == 403
     assert calls == [
         ("statistics", 777), ("failed", 777, 25),
         ("diagnostics", 777, 17), ("diagnostics", 777, 18),
+        ("diagnostics", 777, 19),
     ]
