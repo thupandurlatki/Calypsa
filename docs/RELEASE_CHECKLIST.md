@@ -2068,6 +2068,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Ignore stale success, error and finalizer updates from prior guild generations; reset busy state on guild changes and invalidate pending actions on cleanup/unmount.
 - [x] Preserve original guild-scoped request URLs, existing permissions, restore confirmation and no-auto-replay semantics.
 - [x] Add Dashboard regressions for late action success/error after a server switch, including A→B→A generation isolation.
-- [ ] Dashboard tests/build and all CI jobs pass.
-- [ ] Merge PR and verify release documentation synchronization.
+- [x] Dashboard tests/build and all CI jobs pass (PR CI #53151795760; 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL restore integration, Dashboard, security-quality and container builds passed).
+- [x] PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`; release documentation synchronized.
+- [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
 - [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
