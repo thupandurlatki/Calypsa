@@ -2060,3 +2060,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add Dashboard regressions for guild switching and a delayed response from the previous guild.
 - [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini and Nemotron reviews found no actionable findings.
 - [ ] Verify Railway rollout and API/Dashboard runtime after deployment becomes available; free/trial deployments were previously paused.
+
+
+## Part 769 — Dashboard Operations in-flight action isolation
+
+- [x] Guard every asynchronous operation action with the selected guild and a monotonic guild-generation token.
+- [x] Ignore stale success, error and finalizer updates from prior guild generations; reset busy state on guild changes.
+- [x] Preserve original guild-scoped request URLs, existing permissions, restore confirmation and no-auto-replay semantics.
+- [x] Add Dashboard regressions for late action success and late action error after a server switch.
+- [ ] Dashboard tests/build and all CI jobs pass.
+- [ ] Merge PR and verify release documentation synchronization.
+- [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
