@@ -2000,3 +2000,13 @@ Use this checklist for every production release. CI success and production appro
 - [x] Gemini found no actionable findings; Nemotron free endpoint was rate-limited and no paid fallback was used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals and no pending work; all three production verifiers VERIFIED.
 - [x] No command/RBAC/help/audit-event/Dashboard/API/schema/migration/lifecycle or destructive data changes.
+
+
+## Part 763 — Dashboard audit notification reliability telemetry
+
+- [x] Dashboard reads the actual nested `stats.statuses` shape; queue counters no longer default to zero because of a stale property lookup.
+- [x] Display pending, processing, failed, delivered, total, failure rate, oldest queue ages, alert signals, top failure categories and attempt outcomes.
+- [x] Preserve read-only `logs.view` visibility and `logs.manage` mutation gating; no serialized audit payloads exposed.
+- [x] Regression tests cover non-zero real API metrics and empty-guild zero/null defaults.
+- [ ] Dashboard tests/build and full CI.
+- [ ] Production deployment and Bot/API/Dashboard/PostgreSQL health verification.

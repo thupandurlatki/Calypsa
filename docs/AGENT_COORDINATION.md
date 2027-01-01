@@ -672,3 +672,12 @@ No data, backups, branches, services or database records deleted.
 - Gemini review had no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback was used.
 - Railway Bot/API/Dashboard/PostgreSQL 4/4 online, zero warnings/criticals, no pending work; Bot/API/Dashboard verifiers VERIFIED.
 - No API/schema/migration, command/RBAC/help/audit-event/lifecycle change, data deletion or infrastructure mutation.
+
+
+## Part 763 handoff — 2027-01-01
+
+- Scope: fix Dashboard audit queue counters reading stale top-level fields, then surface the already-returned reliability diagnostics.
+- Issue #340; branch `feat/part-763-audit-dashboard-telemetry`.
+- The API response has nested `stats.statuses`; the Dashboard had been reading non-existent `stats.pending/processing/failed` properties. It now maps actual status counts and renders total, failure rate, queue ages, alert names, top failure categories and attempt outcomes.
+- Regression fixtures use the backend's actual response shape and include non-zero and empty-guild coverage. Read-only data remains under `logs.view`; existing retry/settings actions remain `logs.manage`-gated.
+- CI, PR review, merge, documentation closeout and production verification are pending. No schema/API contract or infrastructure changes; no paid agents/models used.

@@ -228,3 +228,6 @@ Scheduled and extended Discord actions use the durable job boundary where asynch
 
 
 - **Part 762:** Audit notification reliability statistics now read status counts, top failure categories, attempt outcomes and pending/processing queue ages in one guild-scoped SQL statement. The empty-guild sentinel and window-function ranking preserve existing behavior; no Dashboard/API UI or contract change was required.
+
+
+- **Part 763:** Extended Management → Audit notification operations now consumes the API's actual `stats.statuses` shape (fixing the stale top-level counter lookup) and displays pending/processing/failed/delivered counts, total volume, failure rate, oldest pending/processing ages, active reliability alerts, top failure categories and attempt outcomes. All telemetry remains read-only and guild-scoped under `logs.view`; retry/settings mutations remain gated by `logs.manage`. No API contract or database change is needed.
