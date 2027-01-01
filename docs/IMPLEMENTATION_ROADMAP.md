@@ -7167,3 +7167,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Gemini review found no actionable findings. Nemotron free endpoint was rate-limited (HTTP 429); no paid fallback used.
 - [x] Railway Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals and no pending work. Bot/API/Dashboard verifiers VERIFIED; deployment IDs and evidence are recorded in README/AGENT_MEMORY.
 - [x] No command, Dashboard/API contract, schema, migration, data deletion or infrastructure change.
+
+
+### Part 763 — Dashboard audit notification reliability telemetry
+
+- [x] Fix the stale Dashboard counter mapping: the API returns `stats.statuses.{pending,processing,failed,delivered}`, not top-level `stats.pending/processing/failed`; the old UI silently rendered zero for all three.
+- [x] Type the existing reliability statistics response and display status counts, total volume, failure rate, oldest pending/processing age, active alert signals, top failure categories and attempt outcomes.
+- [x] Keep all telemetry read-only, guild-scoped and visible only through the existing `logs.view` gate. Keep retry and configuration actions under `logs.manage`; no serialized payloads are exposed.
+- [x] Add Dashboard tests using the exact API response shape, non-zero metrics and empty-guild defaults.
+- [x] No command/prefix/slash/help/RBAC/audit-event/API contract/schema/migration/lifecycle change. No deletion or infrastructure mutation.

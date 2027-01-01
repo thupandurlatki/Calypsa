@@ -427,7 +427,16 @@ describe("Dashboard audit reliability alert settings", () => {
       reliability_cooldown_seconds: 1800,
       reliability_reservation: { state: "not reserved", age_seconds: null, lease_seconds: 180 },
     },
-    stats: { pending: 2, processing: 1, failed: 0, alerts: [] },
+    stats: {
+      statuses: { pending: 2, processing: 1, failed: 3, delivered: 4 },
+      failures: { forbidden: 2, rate_limited: 1 },
+      attempts: { failed: 3, retry_scheduled: 2 },
+      total: 10,
+      failure_rate_percent: 30,
+      pending_age_seconds: 95,
+      processing_age_seconds: 145,
+      alerts: ["terminal_failures", "pending_backlog", "stalled_processing"],
+    },
     failed: [],
   };
 
@@ -450,6 +459,18 @@ describe("Dashboard audit reliability alert settings", () => {
 
     expect(await screen.findByLabelText("Audit log channel ID")).toHaveValue("555");
     expect(screen.getByLabelText("Retention days (0 disables)")).toHaveValue(730);
+    expect(screen.getByText("Pending: 2")).toBeInTheDocument();
+    expect(screen.getByText("Processing: 1")).toBeInTheDocument();
+    expect(screen.getByText("Failed: 3")).toBeInTheDocument();
+    expect(screen.getByText("Delivered: 4")).toBeInTheDocument();
+    expect(screen.getByText("Total: 10")).toBeInTheDocument();
+    expect(screen.getByText("Failure rate: 30%")).toBeInTheDocument();
+    expect(screen.getByText("Oldest pending: 1m 35s")).toBeInTheDocument();
+    expect(screen.getByText("Oldest processing: 2m 25s")).toBeInTheDocument();
+    expect(screen.getByText("Reliability alerts: terminal_failures, pending_backlog, stalled_processing")).toBeInTheDocument();
+    expect(screen.getByText("forbidden: 2")).toBeInTheDocument();
+    expect(screen.getByText("rate_limited: 1")).toBeInTheDocument();
+    expect(screen.getByText("retry_scheduled: 2")).toBeInTheDocument();
     expect(screen.getByLabelText("Enable reliability alerts")).toBeChecked();
     expect(screen.getByLabelText("Alert cooldown (seconds)")).toHaveValue(1800);
     expect(screen.getByText("Alert reservation: not reserved")).toBeInTheDocument();
@@ -475,6 +496,43 @@ describe("Dashboard audit reliability alert settings", () => {
   });
 
 
+
+  it("renders empty audit notification statistics without stale top-level counters", async () => {
+    const emptyAuditData = {
+      ...auditData,
+      stats: {
+        statuses: {}, failures: {}, attempts: {}, total: 0,
+        failure_rate_percent: 0, pending_age_seconds: null,
+        processing_age_seconds: null, alerts: [],
+      },
+      failed: [],
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
+      if (url.endsWith("/audit/operations")) return jsonResponse(emptyAuditData);
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Pending: 0")).toBeInTheDocument();
+    expect(screen.getByText("Processing: 0")).toBeInTheDocument();
+    expect(screen.getByText("Failed: 0")).toBeInTheDocument();
+    expect(screen.getByText("Delivered: 0")).toBeInTheDocument();
+    expect(screen.getByText("Total: 0")).toBeInTheDocument();
+    expect(screen.getByText("Failure rate: 0%")).toBeInTheDocument();
+    expect(screen.getByText("Oldest pending: none")).toBeInTheDocument();
+    expect(screen.getByText("Oldest processing: none")).toBeInTheDocument();
+    expect(screen.getByText("Reliability alerts: none")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Top failure categories")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Notification attempt outcomes")).not.toBeInTheDocument();
+  });
 
   it("shows an active reservation age against its reclaim lease", async () => {
     const activeAuditData = {

@@ -617,3 +617,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Gemini review of final commit found no actionable findings. Nemotron free OpenRouter endpoint returned HTTP 429 because the daily free quota was exhausted; paid fallback was skipped.
 - Railway Bot `2d64ab83-8729-4ae4-8f4d-e18bc0482591`, API `ea8b8e9d-0978-4516-98d7-7d65f3fcc96e`, Dashboard `4ed865b4-cff9-4888-bb17-e8898ae68846`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, no pending work. Bot verifier `4db71047-a8f5-4dcd-ba8d-cf944b831ea9` zero exception matches/60s; API verifier `19205573-ad4e-44bf-b940-96f28368c621` HTTP 200/database connected (669 ms); Dashboard verifier `b5055120-1e82-4dce-ada2-33a202f1da66` displayed SERVER MANAGEMENT.
 - No command/prefix/slash/help/RBAC/audit-event/Dashboard/API contract/schema/migration/lifecycle change, data deletion or infrastructure mutation. Dashboard was redeployed and verified; no UI change was required.
+
+
+## Part 763 implementation handoff (2027-01-01)
+
+- Issue #340 / branch `feat/part-763-audit-dashboard-telemetry`.
+- Verified Dashboard bug: `/api/v1/guilds/{guild_id}/audit/operations` returns `stats.statuses`, `stats.failures`, `stats.attempts`, `stats.total`, `stats.failure_rate_percent`, queue ages and alert signals. The UI incorrectly read `stats.pending/processing/failed` at the top level, silently showing zero counters.
+- Implementation corrects the type and nested status mapping and surfaces existing read-only reliability metrics: delivered/total/failure rate, oldest pending/processing age, alert signals, top failure categories and attempt outcomes. No new API contract, permission, schema or database operation.
+- Dashboard regression fixtures now use the exact backend response shape and cover populated and empty-guild states. Full CI and Railway deployment verification are pending.
+- Continue to avoid paid Railway Cloud Agent dispatch; do not mutate production data or infrastructure.

@@ -60,13 +60,24 @@ type RecoveryData = {
   snapshots: { id:number; structure_type:string; structure_id:string; status:string; created_at:string|null; name:string }[];
 };
 
+type AuditStatistics = {
+  statuses: Record<string, number>;
+  failures: Record<string, number>;
+  attempts: Record<string, number>;
+  total: number;
+  failure_rate_percent: number;
+  pending_age_seconds: number | null;
+  processing_age_seconds: number | null;
+  alerts: string[];
+};
+
 type AuditData = {
   settings: {
     log_channel_id:string|null; enabled:boolean; retention_days:number;
     reliability_alerts_enabled:boolean; reliability_cooldown_seconds:number;
     reliability_reservation:{state:string; age_seconds:number|null; lease_seconds:number};
   };
-  stats: Record<string, unknown>;
+  stats: AuditStatistics;
   failed: { id:number; channel_id:string; attempts:number; failure:string|null; created_at:string|null }[];
 };
 
@@ -137,6 +148,17 @@ function date(value: string | null): string {
   if (!value) return "Unknown";
   const d = new Date(value);
   return Number.isFinite(d.getTime()) ? d.toLocaleString() : "Unknown";
+}
+
+function duration(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds)) return "none";
+  const total = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remainder = total % 60;
+  if (hours) return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
+  if (minutes) return `${minutes}m ${remainder}s`;
+  return `${remainder}s`;
 }
 
 function discordMessageUrl(guildId: string, channelId: string, messageId: string): string | null {
@@ -1079,7 +1101,32 @@ export default function DashboardExtensions({ guildId }: Props) {
           {isLoadedForCurrentGuild && audit && capabilities?.audit_view && (
             <section className="operations-subpanel" aria-label="Audit notification operations">
               <div className="operations-subheading"><div><h3>Audit notification operations</h3><p>Manage delivery destination, retention and failed notification recovery without exposing serialized audit payloads.</p></div></div>
-              <div className="operations-health"><span>Pending: {String(audit.stats.pending ?? 0)}</span><span>Processing: {String(audit.stats.processing ?? 0)}</span><span>Failed: {String(audit.stats.failed ?? 0)}</span><span>Retention: {audit.settings.retention_days}d</span><span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span><span>Alert reservation: {audit.settings.reliability_reservation.state}{typeof audit.settings.reliability_reservation.age_seconds === "number" ? ` · ${audit.settings.reliability_reservation.age_seconds}s / ${audit.settings.reliability_reservation.lease_seconds}s lease` : ""}</span></div>
+              <div className="operations-health" aria-label="Audit queue statistics">
+                <span>Pending: {audit.stats.statuses.pending ?? 0}</span>
+                <span>Processing: {audit.stats.statuses.processing ?? 0}</span>
+                <span>Failed: {audit.stats.statuses.failed ?? 0}</span>
+                <span>Delivered: {audit.stats.statuses.delivered ?? 0}</span>
+                <span>Total: {audit.stats.total}</span>
+                <span>Retention: {audit.settings.retention_days}d</span>
+                <span>Alerting: {audit.settings.reliability_alerts_enabled ? "on" : "off"}</span>
+                <span>Alert reservation: {audit.settings.reliability_reservation.state}{typeof audit.settings.reliability_reservation.age_seconds === "number" ? ` · ${audit.settings.reliability_reservation.age_seconds}s / ${audit.settings.reliability_reservation.lease_seconds}s lease` : ""}</span>
+              </div>
+              <div className="operations-health" aria-label="Audit reliability diagnostics">
+                <span>Failure rate: {audit.stats.failure_rate_percent}%</span>
+                <span>Oldest pending: {duration(audit.stats.pending_age_seconds)}</span>
+                <span>Oldest processing: {duration(audit.stats.processing_age_seconds)}</span>
+                <span>Reliability alerts: {audit.stats.alerts.length ? audit.stats.alerts.join(", ") : "none"}</span>
+              </div>
+              {Object.keys(audit.stats.failures).length > 0 && <div className="operations-health" aria-label="Top failure categories">
+                {Object.entries(audit.stats.failures)
+                  .sort(([leftKey, leftCount], [rightKey, rightCount]) => rightCount - leftCount || leftKey.localeCompare(rightKey))
+                  .map(([category, count]) => <span key={category}>{category}: {count}</span>)}
+              </div>}
+              {Object.keys(audit.stats.attempts).length > 0 && <div className="operations-health" aria-label="Notification attempt outcomes">
+                {Object.entries(audit.stats.attempts)
+                  .sort(([leftKey, leftCount], [rightKey, rightCount]) => rightCount - leftCount || leftKey.localeCompare(rightKey))
+                  .map(([outcome, count]) => <span key={outcome}>{outcome}: {count}</span>)}
+              </div>}
               {capabilities.audit_manage && <>
                 <form className="operations-form" onSubmit={event => {
                   event.preventDefault();

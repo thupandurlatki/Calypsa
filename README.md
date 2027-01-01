@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 762 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 763 implemented.**
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2694,3 +2694,5 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Gemini review of the final commit found no actionable findings. Nemotron's free OpenRouter endpoint was rate-limited (HTTP 429, daily free quota exhausted); paid fallback was skipped.
 - Railway Bot `2d64ab83-8729-4ae4-8f4d-e18bc0482591`, API `ea8b8e9d-0978-4516-98d7-7d65f3fcc96e`, Dashboard `4ed865b4-cff9-4888-bb17-e8898ae68846`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`: 4/4 online, one replica each, zero warnings/criticals, zero pending operations. Bot verifier `4db71047-a8f5-4dcd-ba8d-cf944b831ea9` found zero exception matches/60s; API verifier `19205573-ad4e-44bf-b940-96f28368c621` returned HTTP 200/database connected (669 ms); Dashboard verifier `b5055120-1e82-4dce-ada2-33a202f1da66` displayed SERVER MANAGEMENT.
 - No command/prefix/slash/help/RBAC/audit-event/Dashboard/API contract/schema/migration/lifecycle change, data deletion or infrastructure mutation. Dashboard was redeployed and verified; no UI change was required for this backend optimization.
+
+- **Part 763:** Extended Management's Audit notification operations now reads the actual nested reliability statistics response, so pending/processing/failed/delivered counts no longer silently display zero. It also surfaces total volume, failure rate, oldest queue ages, alert signals, top failure categories and attempt outcomes; no serialized audit payloads or new mutation controls are exposed.
