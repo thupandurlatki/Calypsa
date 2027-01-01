@@ -7242,5 +7242,5 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 - Issue #356 / branch `fix/part-769-dashboard-operations-action-isolation`.
 - Extend Part 768's guild-switch isolation from background refreshes to every in-flight Dashboard Operations action: backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve, and moderation case-note read/write/refresh.
-- A guild-generation guard now prevents stale success, error and finalizer paths from mutating the newly selected server's UI. Switching guilds clears the shared busy state. Submitted requests remain scoped to the original guild and are neither cancelled nor automatically replayed.
+- A guild-generation guard now prevents stale success, error and finalizer paths from mutating the newly selected server's UI or an unmounted component. Guild changes and effect cleanup invalidate pending actions and clear the shared busy state. Submitted requests remain scoped to the original guild and are neither cancelled nor automatically replayed.
 - Added regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. CI and production rollout are pending; do not mark complete until CI passes. No schema/migration, command, RBAC, audit worker, data deletion or infrastructure change.
