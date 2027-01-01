@@ -5388,7 +5388,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
         exception_text="private exception must not leak",
     )
     mapping_attempt = {
-        "attempt_number": 2, "outcome": "failed", "failure_category": "forbidden",
+        "attempt_number": 2, "outcome": "failed", "failure_category": "internal_key_leak",
         "retry_delay_seconds": None, "started_at": created_at, "finished_at": None,
         "exception_text": "mapping exception must not leak",
     }
@@ -5489,7 +5489,7 @@ async def test_dashboard_audit_operations_preserves_nested_reliability_statistic
             "started_at": created_at.isoformat(), "finished_at": created_at.isoformat(),
         }, {
             "attempt_number": 2, "outcome": "failed",
-            "failure_category": "forbidden", "retry_delay_seconds": None,
+            "failure_category": "other", "retry_delay_seconds": None,
             "started_at": created_at.isoformat(), "finished_at": None,
         }],
     }

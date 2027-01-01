@@ -1990,20 +1990,37 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         if any(any(attempt_value(attempt, field) is missing for field in history_fields)
                for attempt in detail["history"]):
             raise HTTPException(status_code=503, detail="Audit notification diagnostics are unavailable.")
+        # Failure categories are operational labels, not arbitrary database text.
+        safe_categories = {
+            "forbidden", "not_found", "invalid_channel", "invalid_payload",
+            "timeout", "unknown_outcome", "unexpected_error", "stale_lease_recovered",
+            "manual_retry", "rate_limited",
+        }
+
+        def safe_failure_category(value: object) -> str | None:
+            if value is None:
+                return None
+            category = str(value)
+            if category in safe_categories or re.fullmatch(
+                r"http_(?:\d{1,3}|unknown)(?:_retry_exhausted)?", category
+            ):
+                return category
+            return "other"
+
         # Explicit allowlist: never serialize ORM rows, outbox payloads or raw exception details.
         return {
             "outbox_id": int(detail["outbox_id"]),
             "channel_id": str(detail["channel_id"]),
-            "status": str(detail["status"]),
+            "status": str(detail["status"]) if detail["status"] in {"pending", "processing", "failed", "delivered"} else "unknown",
             "attempts": int(detail["attempts"]),
-            "failure_category": detail["failure_category"],
+            "failure_category": safe_failure_category(detail["failure_category"]),
             "created_at": _iso(detail["created_at"]),
             "available_at": _iso(detail["available_at"]),
             "delivered_at": _iso(detail["delivered_at"]),
             "history": [{
                 "attempt_number": int(attempt_value(attempt, "attempt_number")),
-                "outcome": str(attempt_value(attempt, "outcome")),
-                "failure_category": attempt_value(attempt, "failure_category"),
+                "outcome": str(attempt_value(attempt, "outcome")) if attempt_value(attempt, "outcome") in {"processing", "delivered", "retry_scheduled", "failed"} else "unknown",
+                "failure_category": safe_failure_category(attempt_value(attempt, "failure_category")),
                 "retry_delay_seconds": attempt_value(attempt, "retry_delay_seconds"),
                 "started_at": _iso(attempt_value(attempt, "started_at")),
                 "finished_at": _iso(attempt_value(attempt, "finished_at")),
