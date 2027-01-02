@@ -2187,3 +2187,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Runtime verifiers: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 tracebacks/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (SERVER MANAGEMENT and Discord sign-in visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] README release marker, roadmap, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+## Part 784 — Dashboard ticket settings hydration (release pending)
+- [x] Include current ticket category, staff role, transcript destination and safe update metadata in the guild-scoped community response.
+- [x] Hydrate selected guild ticket settings before edits so saving one field does not silently clear other stored fields.
+- [x] Add API and Dashboard regression coverage for configured/empty state and save preservation.
+- [x] Update Dashboard API and feature-map docs.
+- [ ] PR CI and advisory review pass; resolve all actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
+- [ ] Update README release marker, roadmap, shared memory and coordination.
+- [x] No ticket/settings/message/panel/row/branch/resource deletion, schema migration/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
