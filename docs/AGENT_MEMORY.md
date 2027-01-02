@@ -730,3 +730,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No application changes, DB/schema/data changes, deletions, environment changes, service/volume changes, billing changes or paid agents/models/VMs/automations were made in this documentation reconciliation.
 
 - Part 772 CI contract correction: `tests/test_release_documentation.py` defines the Phase 16 marker as the latest fully completed release-checklist part, not the latest merged source part. Parts 767–771 retain open production rollout items, so README must intentionally stay at Part 766 until Railway deployment/runtime checks are complete. A first CI run caught the temporary Part 771 marker; it was corrected and a new full CI run is in progress.
+
+
+## Part 773 — Production rollout completed (2027-01-02)
+- Railway resumed free/trial deployments. Main commit `dd98cb6f1810e0dc0112ebbef4156912662b3322` is now live on all three application services.
+- Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` SUCCESS; verifier `039eff1d-ec67-4834-86ec-7d737f23be40` VERIFIED with 0 lines matching `Traceback (most recent call last)` over 60 seconds.
+- API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` SUCCESS; verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` VERIFIED: private `GET /health/ready` returned HTTP 200, `status=ready`, `database=connected`, 734 ms.
+- Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` SUCCESS; verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` VERIFIED: browser opened `/`, title `Calypsa Dashboard`, saw `Connect your Discord account` and `Continue with Discord`. Public URL: `https://calypsa-dashboard-production.up.railway.app/`.
+- PostgreSQL deployment `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Final environment status: 4/4 services online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- Parts 767–771 are now production-deployed and runtime-verified; Part 772 documentation is complete. README Phase 16 marker advances through Part 773. No DB/schema/data, secrets/variables, service/volume, billing or infrastructure changes.
+- Part 772 PR CI #53229651708 and post-merge CI #53229891788 passed 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron advisory reviews passed.

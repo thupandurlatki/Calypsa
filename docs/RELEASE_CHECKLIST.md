@@ -2049,7 +2049,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] API/UI/service regressions added for the security and resilience boundaries.
 - [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings.
-- [ ] Railway production deploy plus Bot/API/Dashboard runtime verifiers. Deployment requests were rejected because free/trial plan deployments are temporarily paused; no new deployment was created.
+- [x] Production deployment and Bot/API/Dashboard runtime verifiers completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
 
 
 ## Part 768 — Dashboard operations guild isolation
@@ -2059,7 +2059,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Preserve lazy loading and existing guild-scoped API permission checks.
 - [x] Add Dashboard regressions for guild switching and a delayed response from the previous guild.
 - [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini and Nemotron reviews found no actionable findings.
-- [ ] Verify Railway rollout and API/Dashboard runtime after deployment becomes available; free/trial deployments were previously paused.
+- [x] Railway rollout and API/Dashboard runtime verified on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
 
 
 ## Part 769 — Dashboard Operations in-flight action isolation
@@ -2070,7 +2070,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add Dashboard regressions for late action success/error after a server switch, including A→B→A generation isolation.
 - [x] Dashboard tests/build and all CI jobs pass (PR CI #53151795760; 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL restore integration, Dashboard, security-quality and container builds passed).
 - [x] PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`; release documentation synchronized.
-- [ ] Railway rollout and API/Dashboard runtime verification (currently constrained by Railway free/trial deployment pause).
+- [x] Railway rollout and API/Dashboard runtime verified on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
 
 
 ## Part 770 — Release documentation reconciliation
@@ -2081,7 +2081,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs; Gemini/Nemotron reviews found no actionable findings.
 - [x] Attempted deployment of the existing Bot, API and Dashboard services to the existing production environment; Railway rejected all three due to the free/trial deployment pause.
 - [x] Rechecked production: all four services remain online, one replica each, zero warnings/criticals/recent failures and no pending work. Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged.
-- [ ] Deploy Parts 767–769 and verify runtime health when Railway resumes deployments; no plan/billing changes or infrastructure additions.
+- [x] Parts 767–771 deployed and runtime-verified on `dd98cb6f1810e0dc0112ebbef4156912662b3322`; no plan/billing changes or infrastructure additions.
 
 
 ## Part 771 — Dashboard duplicate React key fix
@@ -2095,4 +2095,12 @@ Use this checklist for every production release. CI success and production appro
 ## Part 772 — README release marker reconciliation
 - [x] README documents merged/CI-verified Parts 767–771 while intentionally keeping the Phase 16 release marker at Part 766 until their production checklist items are complete.
 - [x] Corrected Part 770 follow-up PR/merge attribution and recorded successful CI for PR #359 and Part 771 PR #360.
-- [ ] Deploy Parts 767–771 and complete Bot/API/Dashboard runtime verification when Railway resumes free/trial deployments; no plan/billing changes.
+- [x] Parts 767–771 deployed and Bot/API/Dashboard runtime verifiers passed on commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`; no plan/billing changes.
+
+
+## Part 773 — Production rollout closeout
+- [x] Bot, API and Dashboard production deployments SUCCESS on main commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`.
+- [x] Bot verifier: zero traceback matches over 60 seconds; API verifier: `/health/ready` HTTP 200 and database connected; Dashboard browser verifier: dashboard and Discord sign-in visible.
+- [x] Final environment: 4/4 services online, one running replica each, no warnings/criticals/recent failures, no pending work. PostgreSQL unchanged.
+- [x] PR CI #53229651708 and post-merge CI #53229891788 passed 7/7 jobs; 1,641 tests passed on Python 3.11/3.12/3.13 (44 skipped); PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed; Gemini/Nemotron reviews passed.
+- [x] README release marker, roadmap and shared agent handoff synchronized through Part 773.
