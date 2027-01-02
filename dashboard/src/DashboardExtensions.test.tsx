@@ -64,6 +64,7 @@ describe("DashboardExtensions guild isolation", () => {
         items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
         limit: 25, page: 1, status: "inactive", has_more: false,
       });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" });
@@ -133,6 +134,7 @@ describe("DashboardExtensions guild isolation", () => {
         items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
         limit: 25, page: 1, status: "inactive", has_more: false,
       });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -227,6 +229,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
       if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       throw new Error("Unexpected Dashboard Extensions request: " + url);
@@ -273,6 +276,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
       if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       throw new Error("Unexpected Dashboard Extensions request: " + url);
@@ -315,6 +319,7 @@ describe("DashboardExtensions guild isolation", () => {
         limit: 25, page: 1, status: "all", has_more: false,
       });
       if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -358,6 +363,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/social")) return jsonResponse({
         counters: [], custom_commands: [], starboard: null, sticky: [],
       });
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -380,6 +386,7 @@ describe("DashboardExtensions guild isolation", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) {
@@ -506,6 +513,7 @@ describe("DashboardExtensions guild isolation", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
@@ -548,6 +556,7 @@ describe("DashboardExtensions guild isolation", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(capabilities);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleData);
@@ -693,6 +702,7 @@ describe("Dashboard audit reliability alert settings", () => {
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(unsafeAuditData);
       if (url.endsWith("/audit/notifications/77/diagnostics")) return jsonResponse(diagnostics);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -723,6 +733,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(malformedAuditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -754,6 +765,7 @@ describe("Dashboard audit reliability alert settings", () => {
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...auditCapabilities, audit_manage: false });
       if (url.endsWith("/audit/operations")) return jsonResponse(failedAuditData);
       if (url.endsWith("/audit/notifications/77/diagnostics")) return jsonResponse(diagnostics);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -798,6 +810,7 @@ describe("Dashboard audit reliability alert settings", () => {
       if (url.endsWith("/audit/notifications/77/diagnostics")) {
         return jsonResponse(url.includes("/guilds/100/") ? guild100Diagnostics : guild200Diagnostics);
       }
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -826,6 +839,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(auditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -894,6 +908,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(emptyAuditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -929,6 +944,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(activeAuditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -954,6 +970,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse(auditCapabilities);
       if (url.endsWith("/audit/operations")) return jsonResponse(expiredAuditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
@@ -973,6 +990,7 @@ describe("Dashboard audit reliability alert settings", () => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...auditCapabilities, audit_manage: false });
       if (url.endsWith("/audit/operations")) return jsonResponse(auditData);
+      if (url.includes("/community/tickets?")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", member_id: null, has_more: false });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
