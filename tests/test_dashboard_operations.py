@@ -706,7 +706,7 @@ def test_dashboard_discord_member_role_change_rejects_invalid_payloads_without_e
     }
     invalid = [
         {**valid, "target_user_id": "１２３４５６７８９０１２３４５６７８"},
-        {**valid, "target_user_id": "000123456789012345678"},
+        {**valid, "target_user_id": "012345678901234567"},
         {**valid, "role_id": "9223372036854775808"},
         {**valid, "target_user_id": "42"},
         {**valid, "action": "delete"},
