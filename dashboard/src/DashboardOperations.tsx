@@ -51,6 +51,8 @@ type JobsResponse = {
   can_request_schedule: boolean;
 };
 
+type DiscordAssignableRole = { id: string; name: string; position: number; color: number };
+
 type MassbanRequest = {
   id: number;
   requester_id: string;
@@ -145,6 +147,10 @@ export default function DashboardOperations({
   const [discordRoleConfirmation, setDiscordRoleConfirmation] = useState("");
   const [discordRoleAssignmentTarget, setDiscordRoleAssignmentTarget] = useState("");
   const [discordRoleAssignmentRole, setDiscordRoleAssignmentRole] = useState("");
+  const [discordRoleCatalog, setDiscordRoleCatalog] = useState<DiscordAssignableRole[]>([]);
+  const [discordRoleSearch, setDiscordRoleSearch] = useState("");
+  const [discordRoleCatalogLoading, setDiscordRoleCatalogLoading] = useState(false);
+  const [discordRoleCatalogError, setDiscordRoleCatalogError] = useState("");
   const [discordRoleAssignmentAction, setDiscordRoleAssignmentAction] = useState<"assign" | "revoke">("assign");
   const [discordRoleAssignmentReason, setDiscordRoleAssignmentReason] = useState("");
   const [discordRoleAssignmentConfirmation, setDiscordRoleAssignmentConfirmation] = useState("");
@@ -199,6 +205,30 @@ export default function DashboardOperations({
       }
       setMassbanRequests(massbanResult.requests);
       setLoaded(true);
+      if (canManageDiscordRoles) {
+        setDiscordRoleCatalog([]);
+        setDiscordRoleAssignmentRole("");
+        setDiscordRoleCatalogLoading(true);
+        setDiscordRoleCatalogError("");
+        void apiRequest<{ roles: DiscordAssignableRole[] }>(base + "/roles/catalog")
+          .then(result => {
+            if (generation !== loadGeneration.current) return;
+            if (!Array.isArray(result.roles)) throw new Error("Discord role catalog returned an invalid response.");
+            setDiscordRoleCatalog(result.roles);
+          })
+          .catch(reason => {
+            if (generation !== loadGeneration.current) return;
+            setDiscordRoleCatalog([]);
+            setDiscordRoleCatalogError(reason instanceof Error ? reason.message : "Discord roles could not be loaded.");
+          })
+          .finally(() => {
+            if (generation === loadGeneration.current) setDiscordRoleCatalogLoading(false);
+          });
+      } else {
+        setDiscordRoleCatalog([]);
+        setDiscordRoleCatalogError("");
+        setDiscordRoleCatalogLoading(false);
+      }
     } catch (reason) {
       if (generation !== loadGeneration.current) return;
       setError(reason instanceof Error ? reason.message : "Server operations could not be loaded.");
@@ -237,6 +267,10 @@ export default function DashboardOperations({
     setDiscordRoleConfirmation("");
     setDiscordRoleAssignmentTarget("");
     setDiscordRoleAssignmentRole("");
+    setDiscordRoleCatalog([]);
+    setDiscordRoleSearch("");
+    setDiscordRoleCatalogLoading(false);
+    setDiscordRoleCatalogError("");
     setDiscordRoleAssignmentAction("assign");
     setDiscordRoleAssignmentReason("");
     setDiscordRoleAssignmentConfirmation("");
@@ -750,7 +784,7 @@ export default function DashboardOperations({
           <p className="operations-summary">Backups, scheduled messages and controlled recovery tools in one place.</p>
         </div>
         <button type="button" className="secondary-button" aria-expanded={open}
-          onClick={() => setOpen(value => !value)}>
+          onClick={() => { if (open) setOpen(false); else { setLoaded(false); setOpen(true); } }}>
           {open ? "Close operations" : "Open operations"}
         </button>
       </div>
@@ -935,10 +969,33 @@ export default function DashboardOperations({
                     placeholder="Discord user ID" required />
                 </label>
                 <label>
-                  <span>Discord role ID</span>
-                  <input inputMode="numeric" maxLength={19} value={discordRoleAssignmentRole}
-                    onChange={event => setDiscordRoleAssignmentRole(event.target.value)}
-                    placeholder="Discord role ID" required />
+                  <span>Find a role</span>
+                  <input type="search" value={discordRoleSearch}
+                    onChange={event => setDiscordRoleSearch(event.target.value)}
+                    placeholder="Search role names" aria-label="Search Discord roles" />
+                </label>
+                <label>
+                  <span>Discord role</span>
+                  <select aria-label="Discord role" value={discordRoleAssignmentRole}
+                    onChange={event => setDiscordRoleAssignmentRole(event.target.value)} required
+                    disabled={discordRoleCatalogLoading || discordRoleCatalog.length === 0}>
+                    <option value="">Select a manageable role</option>
+                    {discordRoleCatalog
+                      .filter(role => role.name.toLocaleLowerCase().includes(discordRoleSearch.trim().toLocaleLowerCase()))
+                      .map(role => (
+                        <option key={role.id} value={role.id}>
+                          {role.name} · Color #{role.color.toString(16).padStart(6, "0").toUpperCase()} · Position {role.position}
+                        </option>
+                      ))}
+                  </select>
+                  {discordRoleCatalogLoading && <small role="status">Loading manageable Discord roles…</small>}
+                  {!discordRoleCatalogLoading && discordRoleCatalogError
+                    && <small role="alert">{discordRoleCatalogError}</small>}
+                  {!discordRoleCatalogLoading && !discordRoleCatalogError && discordRoleCatalog.length === 0
+                    && <small>No manageable roles are available to this bot.</small>}
+                  {!discordRoleCatalogLoading && !discordRoleCatalogError && discordRoleCatalog.length > 0
+                    && !discordRoleCatalog.some(role => role.name.toLocaleLowerCase().includes(discordRoleSearch.trim().toLocaleLowerCase()))
+                    && <small>No roles match this search.</small>}
                 </label>
                 <label>
                   <span>Action</span>

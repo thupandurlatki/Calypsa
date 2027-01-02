@@ -2255,3 +2255,16 @@ Use this checklist for every production release. CI success and production appro
 - [x] Railway Bot/API/public Dashboard verifiers passed; all four services online and PostgreSQL unchanged.
 - [x] Update README, roadmap, issue state and agent handoff.
 - [x] No role deletion, role permission/position mutation, bulk target, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.
+
+
+## Part 789 — Dashboard live role picker (release pending)
+- [x] Reuse guild-scoped `roles.manage` role catalog and filter out roles the bot cannot safely manage.
+- [x] Load lazily and refresh on operations panel reopen/manual refresh; discard stale responses on guild switch.
+- [x] Replace manual role ID entry with searchable native select showing role name/color/position; submit only selected ID to existing queue.
+- [x] Isolate catalog empty/loading/error states from unrelated operations.
+- [x] Frontend tests cover role catalog retrieval, name filtering, selected ID payload and catalog failure.
+- [ ] Add/confirm stale-guild response test; full CI and advisory review pass.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Bot/API/Dashboard Railway verifiers pass; all services online.
+- [ ] Update README, issue state and agent handoff.
+- [x] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.

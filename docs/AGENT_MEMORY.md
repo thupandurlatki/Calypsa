@@ -910,3 +910,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Compatibility fix also rejects control characters in Dashboard moderation reasons at API, UI and worker layers.
 - PR CI 53313707418 and post-merge main CI 53314002363 each passed all 7 jobs; Gemini review found no actionable findings. Railway deployments: Bot be697407-0e54-4714-82f9-2112ef0d58a3, API f20762b6-60f9-405a-a31c-e42e2f1a78ff, Dashboard 247c6716-59e8-4ae4-93dc-3f3f0356f0c8; verifiers 2ad6f2b0-fa1c-468a-8f91-ae96a56a61b4, 78f8ad52-b681-469f-84fa-6aaca09bbb1c, 992be69d-42e2-4fcd-8e1d-aac108f95423 all VERIFIED. All 4 services online; PostgreSQL unchanged.
 - No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+## Part 789 in progress — Dashboard live Discord role picker (2027-01-02)
+- Issue #405; branch `feat/part-789-dashboard-role-picker`.
+- Reuses the existing `GET /api/v1/guilds/{guild_id}/roles/catalog` endpoint guarded by `roles.manage`; no new API route or direct Discord write path.
+- Extended Management replaces the manual role ID input with name search and a native select displaying name/color/position. The selected ID is sent to the existing single-member role assignment/revocation queue.
+- Catalog fetch is lazy, refreshes on reopen/manual refresh, is generation-guarded, and has isolated loading/empty/error/no-match states. Frontend tests added for search, selected-ID payload and catalog failure.
+- Status: implementation in progress; stale-response test, CI/review/merge/production verification pending. No role deletion, permission/position mutation, bulk assignment, schema/data reset, paid agent/model/VM/automation, billing or infrastructure change.

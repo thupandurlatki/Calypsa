@@ -954,3 +954,11 @@ No data, backups, branches, services or database records deleted.
 - API queues one durable role_action job only. Bot worker re-fetches actor, target, bot and role inventory, rechecks RBAC/Discord permissions/hierarchy, serializes guild role operations and records metadata-only audit events. Idempotent no-ops do not issue Discord changes; ambiguous effects remain quarantined.
 - Existing safe role creation, temporary grants, self-service panels and prefix/slash flows remain unchanged. No deletion, bulk targeting, role permission/position mutation, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 - Status: PR #403 merged as bb73fdc; CI/post-merge CI 7/7 passed; Gemini review clean; Bot/API/public Dashboard Railway verifiers all VERIFIED; all services online.
+
+
+### 2027-01-02 — Part 789 Dashboard searchable live role picker (issue #405)
+- Owner: ChatGPT implementation; branch `feat/part-789-dashboard-role-picker`.
+- Reuses the existing guild-scoped `roles.manage`-protected role catalog; adds no API write route or Discord direct side effects.
+- Extended Management now loads role choices on demand, refreshes on panel reopen/manual refresh, filters names, displays role color/position, and submits only the selected role ID to the existing durable single-member assignment/revocation endpoint.
+- Catalog failures and empty/no-match states are isolated; operation generation guards discard stale responses after refresh/guild switch. UI tests added; stale-response test, CI/review/merge/Railway verification pending.
+- No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.

@@ -7434,3 +7434,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR #403 merged; PR and post-merge CI each passed all 7 jobs; Gemini review found no actionable findings.
 - [x] Railway Bot, API and public Dashboard verifiers all passed; all four services online, no warnings/failures/pending work; PostgreSQL unchanged.
 - [x] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+### Part 789 — Searchable live role picker for Dashboard member-role changes (implementation submitted; CI/release pending)
+- [x] Reuse the existing `roles.manage`-protected guild role catalog; no new API route or Discord write path.
+- [x] Load role catalog lazily when Extended Management opens and refresh on reopen/manual refresh; guard stale responses by operation generation and clear state on guild switch.
+- [x] Replace manual role-ID entry with name search plus accessible native select displaying name, color and position; submit only the selected ID to the existing durable assignment/revocation endpoint.
+- [x] Isolate catalog loading, empty and failure states from backups, scheduled jobs and other operations; clarify no-match results.
+- [x] Add frontend regression coverage for catalog loading, search/selected-ID payload and catalog failure.
+- [ ] Add/confirm stale-guild response regression and complete full CI/advisory review; resolve actionable findings.
+- [ ] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
+- [ ] Close out issue, README, release checklist and agent handoff with verified production evidence.
+- [ ] No new write route, bulk assignment, role deletion, permission/position editing, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
