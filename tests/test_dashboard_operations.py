@@ -564,3 +564,158 @@ def test_dashboard_discord_role_create_rejects_invalid_input_before_enqueue(monk
             response = client.post("/api/v1/guilds/100/discord-roles", json=payload)
             assert response.status_code == 422
     assert calls == []
+
+
+def test_dashboard_discord_member_role_change_queues_one_audited_worker_job(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    captured = {}
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(id=91, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("roles.manage",)
+        return Database(), 42, {}, {"roles.manage": True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/discord-roles/assignments", json={
+            "target_user_id": "123456789012345678",
+            "role_id": "234567890123456789",
+            "action": "assign",
+            "reason": "Promoted to community helper",
+            "confirmation": "ASSIGN DISCORD ROLE",
+        })
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "job_id": 91, "status": "queued", "action": "assign",
+        "target_user_id": "123456789012345678",
+        "role_id": "234567890123456789", "queued": True,
+    }
+    assert captured["guild_id"] == 100
+    assert captured["job_type"] == "role_action"
+    assert captured["payload"] == {
+        "action": "assign_member",
+        "actor_id": 42,
+        "target_user_id": 123456789012345678,
+        "role_id": 234567890123456789,
+        "reason": "Promoted to community helper",
+    }
+    assert captured["created_by"] == 42
+    assert captured["max_attempts"] == 1
+    assert isinstance(captured["run_at"], datetime)
+    assert captured["run_at"].tzinfo is not None and captured["run_at"].utcoffset() is not None
+
+
+def test_dashboard_discord_member_role_change_denies_before_database_access():
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized role changes must not open a database session")
+            yield None
+
+    async def access(_request, _guild_id, requested):
+        assert requested == ("roles.manage",)
+        return Database(), 42, {}, {}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/discord-roles/assignments", json={
+            "target_user_id": "123456789012345678",
+            "role_id": "234567890123456789",
+            "action": "revoke",
+            "reason": "Remove outdated access",
+            "confirmation": "REVOKE DISCORD ROLE",
+        })
+    assert response.status_code == 403
+    assert "roles.manage" in response.json()["detail"]
+
+
+def test_dashboard_discord_member_role_change_rejects_invalid_payloads_without_enqueue(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    calls = []
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(id=1, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, _guild_id, requested):
+        return Database(), 42, {}, {"roles.manage": True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    valid = {
+        "target_user_id": "123456789012345678",
+        "role_id": "234567890123456789",
+        "action": "assign",
+        "reason": "Reason",
+        "confirmation": "ASSIGN DISCORD ROLE",
+    }
+    invalid = [
+        {**valid, "target_user_id": "１２３４５６７８９０１２３４５６７８"},
+        {**valid, "target_user_id": "000123456789012345678"},
+        {**valid, "role_id": "9223372036854775808"},
+        {**valid, "target_user_id": "42"},
+        {**valid, "action": "delete"},
+        {**valid, "reason": "   "},
+        {**valid, "confirmation": "confirm"},
+        {**valid, "permissions": 8},
+    ]
+    with TestClient(app) as client:
+        for payload in invalid:
+            response = client.post("/api/v1/guilds/100/discord-roles/assignments", json=payload)
+            assert response.status_code == 422
+    assert calls == []
