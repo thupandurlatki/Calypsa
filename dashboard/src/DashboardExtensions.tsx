@@ -375,6 +375,8 @@ export default function DashboardExtensions({ guildId }: Props) {
     const requestedGuildId = guildId;
     const refreshVersion = ++refreshVersionRef.current;
     ticketPanelRequestVersionRef.current += 1;
+    setTicketPanelLoading(false);
+    setTicketPanelError("");
     const requestBase = "/api/v1/guilds/" + encodeURIComponent(requestedGuildId);
     const isCurrentRequest = () => (
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
@@ -524,7 +526,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       }
       setTicketPanelRows(rows);
       setTicketPanelPage(Number.isSafeInteger(data.page) && data.page > 0 ? data.page : page);
-      setTicketPanelStatus(data.status === "active" || data.status === "inactive" ? data.status : "all");
+      setTicketPanelStatus(status);
       setTicketPanelHasMore(data.has_more === true);
     } catch (reason) {
       if (
