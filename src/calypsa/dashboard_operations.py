@@ -78,6 +78,12 @@ class DashboardModerationActionPayload(_StrictPayload):
     duration_seconds: StrictInt | None = None
 
 
+class DashboardDiscordRoleCreatePayload(_StrictPayload):
+    name: StrictStr
+    color_hex: StrictStr | None = None
+    confirmation: StrictStr
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
@@ -597,6 +603,62 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Massban review could not be recorded.") from None
 
+
+    @app.post(
+        "/api/v1/guilds/{guild_id}/discord-roles",
+        status_code=202,
+        tags=["dashboard"],
+    )
+    async def queue_dashboard_discord_role_create(
+        guild_id: int, payload: DashboardDiscordRoleCreatePayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("roles.manage",),
+        )
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        name = payload.name.strip()
+        if (
+            not name or len(name) > 100
+            or name.casefold() in {"@everyone", "@here"}
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+        ):
+            raise HTTPException(status_code=422, detail="Role name must contain 1–100 printable characters.")
+        color_hex = payload.color_hex.strip() if payload.color_hex is not None else None
+        if color_hex and (
+            len(color_hex) != 7 or color_hex[0] != "#"
+            or any(character not in "0123456789abcdefABCDEF" for character in color_hex[1:])
+        ):
+            raise HTTPException(status_code=422, detail="Color must be a six-digit hex value such as #5865F2.")
+        if payload.confirmation != "CREATE DISCORD ROLE":
+            raise HTTPException(status_code=422, detail="Type CREATE DISCORD ROLE to confirm this action.")
+        color_value = int(color_hex[1:], 16) if color_hex else 0
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    job = await SchedulerService(session).enqueue(
+                        guild_id=guild_id,
+                        job_type="role_action",
+                        payload={
+                            "action": "create",
+                            "actor_id": actor_id,
+                            "name": name,
+                            "color": color_value,
+                        },
+                        run_at=datetime.now(UTC),
+                        created_by=actor_id,
+                        max_attempts=1,
+                    )
+            return {
+                "job_id": int(job.id),
+                "status": str(job.status),
+                "name": name,
+                "queued": True,
+            }
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Discord role creation could not be queued.") from None
 
     @app.post(
         "/api/v1/guilds/{guild_id}/moderation/actions",
