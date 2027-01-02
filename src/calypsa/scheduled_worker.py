@@ -521,8 +521,9 @@ class ScheduledJobWorker:
                     await session.commit()
                 return int(created.id)
         finally:
-            if not lock.locked():
-                self._discord_role_action_locks.pop(guild_id, None)
+            # Keep the guild lock registered so queued waiters and future role
+            # actions continue sharing one lock object across create/assign/revoke.
+            self._discord_role_action_locks[guild_id] = lock
 
     async def _execute_role_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
         if payload.get("action") == "create":
