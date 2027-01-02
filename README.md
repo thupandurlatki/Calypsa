@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 787 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 786 implemented.**
 
 Parts 767–787 are merged, CI-verified and deployed to Railway production. The current production application source is `08eec335dd766d87829dd98f13b7392a1fb16f68`; Bot deployment `bf25efcc-4ab1-4c80-a3e3-3f93029161e1`, API `fd08d952-51c9-4c3d-a09e-53c8b7ee6097` and Dashboard `8183204e-2db0-4607-bba4-1f6929933b92` are successful. Parts 784–785 fix Dashboard ticket-settings hydration and expose aggregate ticket/panel operations counts; Part 783 adds paginated ticket inventory/history; Part 786 adds a confirmed, action-specific, single-member moderation queue; Part 787 adds safe default Discord role creation. Part 787's Bot verifier passed with 0 traceback matches over 60s and API readiness returned HTTP 200/database connected. The Dashboard service is Online, but its private-host browser verifier was UNDECIDABLE (connection refused); user-visible browser verification remains pending and is not claimed as passed. Post-merge CI run `53310836482` passed all 7 jobs. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. No schema migration, data reset or resource deletion was performed.
 
