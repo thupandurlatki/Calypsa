@@ -166,7 +166,8 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
     expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "active" } });
-    expect(await screen.findByText("No persistent ticket panels match this filter.")).toBeInTheDocument();
+    expect(await screen.findByText("Ticket panel response was invalid. Refresh and try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No persistent ticket panels match this filter.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
     expect(screen.getByText("Page 1")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) =>
