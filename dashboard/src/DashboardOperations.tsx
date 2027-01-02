@@ -207,6 +207,7 @@ export default function DashboardOperations({
       setLoaded(true);
       if (canManageDiscordRoles) {
         setDiscordRoleCatalog([]);
+        setDiscordRoleAssignmentRole("");
         setDiscordRoleCatalogLoading(true);
         setDiscordRoleCatalogError("");
         void apiRequest<{ roles: DiscordAssignableRole[] }>(base + "/roles/catalog")
