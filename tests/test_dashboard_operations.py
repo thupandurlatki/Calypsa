@@ -281,7 +281,7 @@ def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions
 
 def test_dashboard_moderation_action_queues_one_durable_job_with_action_permission(monkeypatch):
     from contextlib import asynccontextmanager
-    from datetime import UTC, datetime
+    from datetime import datetime
     from types import SimpleNamespace
 
     from fastapi import FastAPI
