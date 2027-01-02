@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 776 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 777 implemented (production release verified through Part 776).**
 
 Parts 767–776 are merged and CI-verified; Parts 767–776 are deployed to Railway production. The current production application source is `59178665e917fe27cb20bc963d020121a83c14c9`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, and Part 776's shared audit/moderation cursor validation are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 776 because the production checklist through Part 776 is complete.
 
