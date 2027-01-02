@@ -2865,3 +2865,12 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - PR #388 merged as `3727b6186075cbb5e70668069fcf99a019c929c7`. PR CI #53298238323 and post-merge CI #53298499489 each passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,670 tests / 44 skipped, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini's final-head review found no actionable findings.
 - Railway production deployments on the merged commit: Bot `9db09bce-86f3-4834-9ee8-9f6afaf18798`, API `925d6252-618f-49e6-b05b-451e04ab2d5f`, Dashboard `58b12676-60f3-4e3c-a3d3-11fc2dbcc665`; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, zero warnings/criticals and no pending work.
 - Runtime verifiers passed: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 traceback matches/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (`/health/ready` HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (SERVER MANAGEMENT, Connect your Discord account, Continue with Discord visible).
+
+
+### Part 783 — Paginated Dashboard ticket inventory and closed-ticket history
+
+- Adds a guild-scoped GET /api/v1/guilds/{guild_id}/community/tickets endpoint with community.manage, bounded newest-first pagination, all/open/closed/other status filters and an optional opener snowflake filter.
+- The query selects only ticket metadata plus a SQL boolean indicating whether a transcript exists; transcript text is never loaded or returned.
+- Extended Management adds ticket status/opener filters, Previous/Next navigation, stale-request guards and metadata-only rows showing opener, closer, timestamps and transcript availability. Existing open-ticket closure continues through the durable bot job path.
+- Prefix/slash ;ticket list, ;ticket history, close and finalization commands remain supported.
+- Part 783 implementation is in progress; CI, review, merge and Railway production rollout are pending.
