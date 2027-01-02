@@ -223,6 +223,10 @@ describe("DashboardExtensions guild isolation", () => {
         ],
         limit: 25, page: 1, status: "all", member_id: null, has_more: true,
       });
+      if (url.endsWith("/community/tickets?limit=25&page=1&status=closed")) return jsonResponse({
+        items: [{ id: 9, channel_id: "499", opener_id: "701", status: "closed", closed_by: "702", created_at: "2027-01-01T10:00:00Z", closed_at: "2027-01-02T09:00:00Z", has_transcript: true }],
+        limit: 25, page: 1, status: "closed", member_id: null, has_more: true,
+      });
       if (url.endsWith("/community/tickets?limit=25&page=1&status=closed&member_id=701")) return jsonResponse({
         items: [{ id: 9, channel_id: "499", opener_id: "701", status: "closed", closed_by: "702", created_at: "2027-01-01T10:00:00Z", closed_at: "2027-01-02T09:00:00Z", has_transcript: true }],
         limit: 25, page: 1, status: "closed", member_id: "701", has_more: true,
@@ -251,10 +255,11 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.queryByText(/PRIVATE TRANSCRIPT/)).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Ticket status filter"), { target: { value: "closed" } });
+    expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket opener Discord ID"), { target: { value: "701" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next ticket page" })).toBeEnabled());
+    expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Ticket inventory pagination" })).getByText("Page 1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next ticket page" }));
     expect(await screen.findByText("Ticket #8 · closed")).toBeInTheDocument();
