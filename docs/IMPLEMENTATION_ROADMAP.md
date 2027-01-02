@@ -7285,3 +7285,11 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 - [x] PR CI and post-merge CI passed 7/7 jobs; Python 3.11–3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard 139 tests/build, security-quality and container builds.
 - [x] Deployed production application commit `59178665e917fe27cb20bc963d020121a83c14c9` to Railway Bot/API/Dashboard; API readiness/database, Dashboard sign-in and Bot traceback verifiers passed. PostgreSQL unchanged.
+
+
+### Part 777 — Moderation clear-filter cursor normalization
+- [x] Reuse `normalizeHistoryCursor()` when moderation filters are cleared; do not store unvalidated API cursor values.
+- [x] Defensively normalize clear-filter `cases` and initial/filter/clear audit `events` payloads to arrays, preventing malformed API shapes from crashing Dashboard history rendering.
+- [x] Add regressions for negative, fractional, unsafe-integer and string cursors, and malformed/non-array case collections.
+- [ ] PR CI, merge and production rollout/runtime verification.
+- [ ] After production verification, advance README Phase 16 marker and close release follow-up issues.

@@ -1034,7 +1034,38 @@ describe("Calypsa dashboard", () => {
   });
 
 
-  it("uses an unfiltered cursor after clearing audit filters", async () => {
+  it("treats malformed audit events in the workspace response as an empty history", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace({
+      audit: { events: { unexpected: true } as never, next_cursor: null }
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("No audit events are available for this server.")).toBeInTheDocument();
+});
+
+it.each(["filter", "clear"])(
+  "treats malformed audit events returned by %s as an empty history",
+  async action => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: { unexpected: true }, next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: action === "filter" ? "Apply filters" : "Clear filters" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(await screen.findByText("No audit events are available for this server.")).toBeInTheDocument();
+  }
+);
+
+it("uses an unfiltered cursor after clearing audit filters", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
@@ -1636,6 +1667,40 @@ it("stops moderation pagination when the API cursor does not advance", async () 
   fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Load more cases" })).not.toBeInTheDocument();
+});
+
+it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "9"])(
+  "does not enable moderation pagination after clearing filters with invalid cursor %s",
+  async invalidCursor => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ cases: [], next_cursor: invalidCursor }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(screen.queryByRole("button", { name: "Load more cases" })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes("before_id="))).toBe(false);
+  }
+);
+
+it("safely treats a malformed moderation cases collection as empty when clearing filters", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()))
+    .mockResolvedValueOnce(jsonResponse({ cases: { unexpected: true }, next_cursor: 9 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
+  expect(await screen.findByText("No moderation cases match the selected filters.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Load more cases" })).toBeInTheDocument();
 });
 
 it("reports clipboard failures when copying moderation case details", async () => {

@@ -2104,3 +2104,12 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR CI and post-merge CI passed 7/7 jobs: Python 3.11–3.13 (1,641 passed, 44 skipped each), PostgreSQL restore integration, Dashboard tests/build (139 tests), security-quality and container builds.
 - [x] Merged to main as `59178665e917fe27cb20bc963d020121a83c14c9`; deployed to Railway Bot/API/Dashboard. API `/health/ready` returned HTTP 200 with database connected; Dashboard Discord sign-in entry point rendered; Bot had zero Python traceback matches over 60 seconds.
 - [x] Final production status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures. PostgreSQL unchanged.
+
+
+## Part 777 — Moderation clear-filter cursor normalization
+- [x] Validate moderation cursor metadata on the clear-filter response using the shared history cursor normalizer.
+- [x] Treat malformed/non-array moderation `cases` and audit `events` response collections as empty lists rather than crashing Dashboard rendering.
+- [x] Add regressions for negative, fractional, unsafe-integer and string cursors, plus malformed case collections.
+- [ ] PR CI and post-merge CI pass all 7 jobs.
+- [ ] Merge to main, deploy Bot/API/Dashboard, and verify API readiness, Dashboard sign-in and Bot traceback-free runtime.
+- [ ] Update README production marker through Part 777 after all release gates pass.
