@@ -2141,6 +2141,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] PR #382 merged as `0874130b4bad617bfc7953bed5ae221e4f1385af`; PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,655 tests (44 environment-gated skips); PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
 - [x] Deploy Bot/API/Dashboard; all three deployments SUCCESS and PostgreSQL unchanged. Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] API readiness verifier returned HTTP 200/database connected; Bot runtime verifier returned 0 traceback matches over 60 seconds.
-- [ ] Dashboard public visual browser confirmation: the Railway browser verifier used the private internal address and returned UNDECIDABLE/connection refused. Dashboard build and deployment both succeeded; do not interpret the verifier result as a confirmed app failure.
+- [x] Dashboard public visual browser verifier `19fbd167-5564-4317-bb18-56ec2ca25221` passed and saw `Connect your Discord account` plus `Continue with Discord`.
 - [x] Update README Phase 16 release marker, roadmap, release checklist, shared memory and coordination with final production evidence.
 - [x] No schema/data changes, deletions, destructive operations, paid Railway Agent/VM/automation dispatch or billing/infrastructure changes. Issue #172 remains open because its acceptance requires a billable Railway Cloud Agent task.
