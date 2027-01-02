@@ -4,7 +4,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 771 implemented in `main`.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 771 implemented.**
 
 Parts 767–771 are merged and CI-verified, but their Railway production rollout and runtime verification remain pending because Railway has temporarily paused deployments on free/trial plans. Production currently runs the Part 766 application commit; do not treat a GitHub merge or green CI as a production release.
 
@@ -2770,3 +2770,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Added a regression assertion to the async guild-switch test. Dashboard CI build/test logs now contain zero `Encountered two children with the same key` warnings.
 - PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
 - Production rollout remains pending because Railway continues to pause free/trial deployments. The shipped milestone marker remains Part 766 until Parts 767–771 are deployed and runtime-verified.
+
+
+### Part 772 — README milestone reconciliation
+
+- Align the README implementation marker with the merged and CI-verified Parts 767–771 already recorded in the roadmap and release checklist.
+- Distinguish source status from production status: Parts 767–771 remain pending Railway rollout and Bot/API/Dashboard runtime verification because free/trial deployments are temporarily paused.
+- Correct the Part 770 follow-up merge attribution and record the successful Part 770/771 CI runs.
+- No application code, database, data, infrastructure, billing or service configuration changed.
