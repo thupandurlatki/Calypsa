@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 774 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 775 implemented.**
 
-Parts 767–772 are merged and CI-verified; Parts 767–771 are deployed to Railway production. The current production application source is `8751bf618d18ec937d263c39165f7ca6c975ed72`; the Bot, API and Dashboard deployments are successful and their latest runtime verifiers passed. Part 772's moderation-case pagination deduplication is included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 774 because the production checklist through Part 774 is complete.
+Parts 767–775 are merged and CI-verified; Parts 767–775 are deployed to Railway production. The current production application source is `bcbf712a252b6d85dc674a22ed4367f77877af36`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication and Part 775's cursor-progress guard are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 775 because the production checklist through Part 775 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
