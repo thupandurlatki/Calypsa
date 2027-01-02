@@ -61,7 +61,7 @@ const defaultProps = {
 
 describe("DashboardOperations", () => {
   it("queues one confirmed moderation action through the durable bot worker", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/moderation/actions")) {
         return jsonResponse({
