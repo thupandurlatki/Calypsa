@@ -38,6 +38,7 @@ type DashboardGuildOverview = {
   can_moderate_kick?: boolean;
   can_moderate_ban?: boolean;
   can_moderate_softban?: boolean;
+  can_manage_discord_roles?: boolean;
   permission_catalog?: string[];
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
@@ -1211,6 +1212,7 @@ export default function App() {
                     canModerateKick={selectedOverview.can_moderate_kick === true}
                     canModerateBan={selectedOverview.can_moderate_ban === true}
                     canModerateSoftban={selectedOverview.can_moderate_softban === true}
+                    canManageDiscordRoles={selectedOverview.can_manage_discord_roles === true}
                   />
                   <DashboardExtensions key={`dashboard-extensions-${selectedOverview.guild.id}`} guildId={selectedOverview.guild.id} />
                   {selectedOverview.can_manage_settings && (
