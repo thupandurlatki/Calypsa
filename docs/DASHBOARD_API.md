@@ -394,8 +394,14 @@ The authenticated GET /api/v1/guilds/{guild_id}/audit/operations response includ
 
 ## Community ticket-panel inventory
 
-`GET /api/v1/guilds/{guild_id}/community` includes `ticket_panels`, a newest-first list capped at 25 rows and scoped to the requested guild. It requires the existing authenticated Dashboard access check and `community.manage` permission. Each row contains only `id`, `channel_id`, `message_id`, `created_by`, `is_active` and `created_at`. The Dashboard may use the channel/message IDs to construct a Discord message link. This read-only inventory does not expose ticket transcript fields and does not publish, deactivate or otherwise mutate panels; those lifecycle actions remain bot-command workflows.
+`GET /api/v1/guilds/{guild_id}/community` includes `ticket_panels`, a newest-first list capped at 25 rows and scoped to the requested guild. It requires the existing authenticated Dashboard access check and `community.manage` permission. Each row contains only `id`, `channel_id`, `message_id`, `created_by`, `is_active` and `created_at`. The Dashboard may use the channel/message IDs to construct a Discord message link. This inventory does not expose ticket transcript fields. Dashboard publishing and deactivation are available through the dedicated lifecycle endpoints below; prefix/slash commands remain supported.
 
+
+## Dashboard ticket-panel publishing
+
+`POST /api/v1/guilds/{guild_id}/community/ticket-panels` accepts `{ "channel_id": "<snowflake>" }`, requires the authenticated guild-access boundary and `community.manage` before database or Discord access, and returns HTTP 201 with `panel_id`, `channel_id`, `message_id` and `is_active`. The selected target must be a text channel in the requested guild; the configured ticket category must still exist and be a category channel. Ticket configuration must already include a category and staff role.
+
+Publishing is a staged, non-replaying external workflow: the API posts an inert embed placeholder once, persists the guild/channel/message/actor binding as an inactive panel row, adds the persistent `calypsa_ticket_open:{panel_id}` button, then activates the database row. The bot's existing component handler remains database-authoritative and rejects interactions until the row is active. If Discord component activation fails, the API best-effort removes components and keeps the panel row inactive; the original message and row are retained. If the Discord POST response is ambiguous, the API returns HTTP 503 and explicitly asks the operator to inspect the channel before retrying; the Dashboard does not automatically retry POST requests. Publication records the metadata-only `ticket_panel_published` audit event. No ticket transcript or message content is stored in audit details.
 
 ## Paginated community ticket-panel inventory
 
