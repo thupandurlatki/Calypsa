@@ -269,7 +269,7 @@ describe("DashboardExtensions guild isolation", () => {
     const summary = screen.getByRole("group", { name: "Ticket operations summary" });
     expect(summary).toHaveTextContent("7 open tickets");
     expect(summary).toHaveTextContent("12 closed tickets");
-    expect(summary).toHaveTextContent("1 other tickets");
+    expect(summary).toHaveTextContent("1 other ticket");
     expect(summary).toHaveTextContent("2 active panels");
     expect(summary).toHaveTextContent("3 inactive panels");
 
