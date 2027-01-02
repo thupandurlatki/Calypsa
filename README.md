@@ -2845,3 +2845,10 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Railway production deployments on the merged commit: Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, Bot `33108e91-1aa6-4716-aa60-3859f1591218`; PostgreSQL unchanged `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. Final environment: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - Runtime evidence: API `12120e18-18dd-4f33-b978-7e088351c347` VERIFIED (`/health/ready` HTTP 200, database connected, 581 ms); Bot `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1` VERIFIED (0 traceback matches over 60 seconds). Dashboard deployment and CI build succeeded, but its browser verifier `b1e46ce9-9e74-4b4f-bc02-cf6861575151` was UNDECIDABLE because it attempted the private internal address and received connection refused; this is not evidence of an application failure, but a public visual check remains unproven.
 - No schema/data changes, deletions, secrets/variables, infrastructure or billing changes. No paid Railway Agent/VM/automation dispatch. Issue #172 remains open because Railway Cloud Agent dispatch is still billable/blocked by the prior HTTP 402 usage limit.
+
+### Part 781 — Dashboard persistent ticket-panel deactivation
+
+- Extended Management now lets users with `community.manage` deactivate an active persistent ticket panel without deleting its database record or Discord message. The API marks it inactive first, then best-effort disables the original Discord button and records the existing metadata-only audit event.
+- If Discord cannot update the retained message, the Dashboard explains that the panel is still inactive and the bot will reject button interactions from it. Already-inactive panels are idempotent; publishing remains available through the existing prefix/slash bot command.
+- API and Dashboard regressions cover guild-scoped permission checks, audit metadata, Discord HTTP/network failures, already-inactive state and UI refresh. Production rollout follows PR #385 and Railway verification.
+
