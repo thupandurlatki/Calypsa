@@ -7293,9 +7293,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add regressions for negative, fractional, unsafe-integer and string cursors, and malformed/non-array case collections.
 - [x] PR #374 merged as `75139090292e409e2eb510de82ee69d81c9d798d`; PR CI #53239926996 and post-merge CI #53240198118 passed 7/7 jobs. Python 3.11–3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard 147 tests/build, security-quality and container builds passed.
 - [x] Deployed application commit `75139090292e409e2eb510de82ee69d81c9d798d` to Railway Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, and Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da`. API readiness HTTP 200/database connected; Dashboard Discord sign-in rendered; Bot zero traceback matches/60s.
-- [x] Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending deployment work. PostgreSQL unchanged. README Phase 16 marker advances through Part 777.
+- [x] Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending deployment work. PostgreSQL unchanged. README Phase 16 marker advances through Part 779.
 
 
-## Part 779 — Dashboard ticket-panel inventory (in progress)
+## Part 779 — Dashboard ticket-panel inventory (complete)
 
-Expose a read-only, guild-scoped inventory of up to 25 persistent ticket panels in Extended Management. Reuse the authenticated `community.manage` route, serialize panel metadata only, and provide validated Discord message navigation. Publishing and deactivation remain bot-only. Acceptance requires API query/serialization tests, Dashboard rendering tests, synchronized feature/API documentation, full CI, merge, and production runtime verification.
+- [x] Expose a read-only inventory of up to 25 persistent ticket panels through the authenticated, guild-scoped `/community` route using `community.manage`.
+- [x] Return exactly panel ID, channel ID, message ID, creator ID, active state and creation timestamp; do not expose ticket transcript/content.
+- [x] Render active/inactive state and a validated Discord message link; normalize missing/malformed optional panel arrays. Keep publish/deactivate/full paginated inventory bot-only.
+- [x] Add API guild-scope/order/limit/metadata/403 tests and Dashboard rendering regression; verify the existing `0072_ticket_panels` migration and pre-query permission guard.
+- [x] PR #380 merged as `375f4e063d8edda9a8ca05e1f32aeb3171131015`; PR CI #53290442872 and post-merge CI #53290655398 passed 7/7 jobs; Gemini/Nemotron reviews triaged with no remaining actionable blocker.
+- [x] Deploy API `869eacd3-fc3a-4a31-aa4f-3b322f72f4d8`, Dashboard `7b4f8eb4-a77d-4b28-8f58-08a05ee14d5b`, Bot `7a2fbc83-b4d8-435e-b222-05a388ebc936`; PostgreSQL unchanged.
+- [x] API, Dashboard sign-in and Bot runtime verifiers passed; Railway production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
