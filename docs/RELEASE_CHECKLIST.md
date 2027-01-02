@@ -2115,3 +2115,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Runtime verifiers passed: API private `/health/ready` HTTP 200 with database connected (751 ms); Dashboard `Calypsa Dashboard` with `Connect your Discord account` and `Continue with Discord`; Bot zero traceback matches over 60 seconds.
 - [x] Final Railway status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. PostgreSQL unchanged.
 - [x] README Phase 16 production marker advanced through Part 777.
+
+
+## Part 779 — Dashboard ticket-panel inventory
+- [x] Extend the existing authenticated `/community` response with a guild-scoped newest-first panel query capped at 25.
+- [x] Serialize only panel ID, channel/message IDs, creator, active state and creation timestamp; do not expose transcript fields.
+- [x] Render panel activation state and a validated Discord message link in Extended Management; normalize missing/malformed optional panel arrays.
+- [x] Add API query/serializer and Dashboard rendering regression tests.
+- [x] Update Dashboard feature map and API contract documentation.
+- [ ] Pass PR CI and advisory review; resolve all actionable findings.
+- [ ] Merge to `main` and confirm post-merge CI.
+- [ ] Verify Railway Bot/API/Dashboard production deployments and API readiness; confirm all four services healthy with no pending work.
+- [ ] Attach runtime verifiers for API readiness, Dashboard rendering and Bot runtime; update README, roadmap, shared memory and coordination with final production evidence.

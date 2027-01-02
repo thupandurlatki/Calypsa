@@ -31,6 +31,7 @@ from calypsa.models import (
     CommunityReport,
     CommunitySuggestion,
     CommunityTicket,
+    CommunityTicketPanel,
     GuildAutoRole,
     PersistedDiscordRole,
     GuildPersistentRoleSettings,
@@ -414,6 +415,7 @@ def _account_age_days_at_join(
 def _serialize_community(
     settings, suggestions, reports, polls, giveaways, tickets, afk, invites,
     invite_leaderboard: list[dict[str, int]] | None = None,
+    ticket_panels: list[CommunityTicketPanel] | None = None,
 ) -> dict[str, object]:
     return {
         "settings": {
@@ -456,6 +458,11 @@ def _serialize_community(
             "created_at": _iso(row.created_at), "closed_at": _iso(row.closed_at),
             "has_transcript": bool(row.transcript),
         } for row in tickets],
+        "ticket_panels": [{
+            "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+            "created_by": str(row.created_by), "is_active": bool(row.is_active),
+            "created_at": _iso(row.created_at),
+        } for row in (ticket_panels or [])],
         "afk": [{
             "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
         } for row in afk],
@@ -1006,6 +1013,14 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     CommunityTicket.guild_id == guild_id,
                 ).order_by(CommunityTicket.created_at.desc(), CommunityTicket.id.desc()).limit(50)
             )).all())
+            ticket_panels = list((await session.scalars(
+                select(CommunityTicketPanel).where(
+                    CommunityTicketPanel.guild_id == guild_id,
+                ).order_by(
+                    CommunityTicketPanel.created_at.desc(),
+                    CommunityTicketPanel.id.desc(),
+                ).limit(25)
+            )).all())
             afk = list((await session.scalars(
                 select(MemberAFK).where(
                     MemberAFK.guild_id == guild_id,
@@ -1022,7 +1037,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             invite_leaderboard = await CommunityService(session).top_invite_leaderboard(guild_id, limit=10)
         return _serialize_community(
             settings, suggestions, reports, polls, giveaways, tickets, afk,
-            invite_attributions, invite_leaderboard,
+            invite_attributions, invite_leaderboard, ticket_panels,
         )
 
     @app.put("/api/v1/guilds/{guild_id}/community/settings", tags=["dashboard"])

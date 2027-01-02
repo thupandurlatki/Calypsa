@@ -93,6 +93,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({
         settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
         invites: [{
           member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
           source: "invite", joined_at: "2026-12-26T12:00:00Z",
@@ -120,6 +121,11 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByLabelText("Welcome channel ID")).toHaveValue("300");
     expect(await screen.findByText("Member 400")).toBeInTheDocument();
+    expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
+    expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open panel message" })).toHaveAttribute(
+      "href", "https://discord.com/channels/100/500/600",
+    );
     expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
     expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
     expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();

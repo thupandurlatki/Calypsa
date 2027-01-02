@@ -23,6 +23,7 @@ type CommunityData = {
   polls: { id:number; question:string; options:string[]; ends_at:string|null }[];
   giveaways: { id:number; prize:string; entrants:number; winners:string[]; ends_at:string|null; ended_at:string|null }[];
   tickets: { id:number; channel_id:string; opener_id:string; status:string; has_transcript:boolean }[];
+  ticket_panels?: { id:number; channel_id:string; message_id:string; created_by:string; is_active:boolean; created_at:string|null }[];
   afk: { user_id:string; reason:string; since:string|null }[];
   invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null; account_age_days_at_join:number|null; new_account_at_join:boolean }[];
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
@@ -396,7 +397,11 @@ export default function DashboardExtensions({ guildId }: Props) {
       if (!isCurrentRequest()) return;
       setCapabilities(caps);
       setLoadedGuildId(requestedGuildId);
-      setCommunity(communityData as CommunityData | null);
+      const rawCommunityData = communityData as CommunityData | null;
+      setCommunity(rawCommunityData ? {
+        ...rawCommunityData,
+        ticket_panels: Array.isArray(rawCommunityData.ticket_panels) ? rawCommunityData.ticket_panels : [],
+      } : null);
       const socialValue = socialData as SocialData | null;
       setSocial(socialValue);
       setSocialCounterChannel(socialValue?.counters[0]?.channel_id ?? "");
@@ -943,6 +948,19 @@ export default function DashboardExtensions({ guildId }: Props) {
                     {item.status === "open" && <button type="button" className="danger-button" disabled={busy} onClick={()=>void mutate(async()=>{
                       await request(base+"/community/tickets/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_id:item.channel_id})});
                     },"Ticket close queued to the bot.")}>Close ticket</button>}
+                  </li>
+                ))}
+                <li key="ticket-panels-heading"><div><strong>Persistent ticket panels</strong><span>Read-only inventory · Publishing and deactivation remain bot-only.</span></div></li>
+                {(community.ticket_panels ?? []).slice(0, 25).map(item => (
+                  <li key={"tp"+item.id}>
+                    <div>
+                      <strong>Ticket panel #{item.id} · {item.is_active ? "Active" : "Inactive"}</strong>
+                      <span>Channel {item.channel_id} · Published by {item.created_by} · {date(item.created_at)}</span>
+                    </div>
+                    {discordMessageUrl(guildId, item.channel_id, item.message_id) && (
+                      <a className="secondary-button" href={discordMessageUrl(guildId, item.channel_id, item.message_id)!}
+                        target="_blank" rel="noopener noreferrer">Open panel message</a>
+                    )}
                   </li>
                 ))}
                 {community.reports.slice(0, 8).map(item => (
