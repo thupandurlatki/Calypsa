@@ -429,7 +429,7 @@ def test_dashboard_moderation_action_rejects_invalid_payloads_without_enqueue(mo
 
 def test_dashboard_discord_role_create_queues_safe_role_action(monkeypatch):
     from contextlib import asynccontextmanager
-    from datetime import UTC, datetime
+    from datetime import datetime
     from types import SimpleNamespace
 
     from fastapi import FastAPI
