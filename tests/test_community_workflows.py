@@ -770,7 +770,8 @@ async def test_dashboard_ticket_inventory_is_guild_scoped_filtered_paginated_and
             member_rows, has_more = await service.list_tickets_page(10, opener_id=22)
             assert [row.id for row in member_rows] == [closed_first.id]
             assert has_more is False
-            assert foreign.id not in {row.id for row in await service.list_tickets_page(10, limit=25)[0]}
+            guild_rows, _ = await service.list_tickets_page(10, limit=25)
+            assert foreign.id not in {row.id for row in guild_rows}
     finally:
         await engine.dispose()
 
