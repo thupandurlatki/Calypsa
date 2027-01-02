@@ -2144,3 +2144,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Dashboard public visual browser verifier `19fbd167-5564-4317-bb18-56ec2ca25221` passed and saw `Connect your Discord account` plus `Continue with Discord`.
 - [x] Update README Phase 16 release marker, roadmap, release checklist, shared memory and coordination with final production evidence.
 - [x] No schema/data changes, deletions, destructive operations, paid Railway Agent/VM/automation dispatch or billing/infrastructure changes. Issue #172 remains open because its acceptance requires a billable Railway Cloud Agent task.
+
+## Part 781 — Dashboard persistent ticket-panel deactivation
+- [x] Require `community.manage` before database access and scope panel ID by the requested guild.
+- [x] Persist inactive state before attempting to update Discord; retain the panel row and original message.
+- [x] Send the exact persistent component custom ID with `disabled: true`; verify that the bot's interaction handler rejects inactive records even when Discord editing fails.
+- [x] Write the existing metadata-only `ticket_panel_deactivated` audit event, including `message_updated` outcome.
+- [x] Expose Deactivate only for active rows, prevent duplicate actions while busy, invalidate in-flight page reads and refresh the selected guild's inventory after success.
+- [x] Test successful message update, Discord 403/404/502/503 failures, RBAC ordering, audit fields and Dashboard warning/refresh behavior.
+- [x] PR CI #53294565203 passed 7/7; Python 3.11/3.12/3.13 each 1,661 passed / 44 skipped; PostgreSQL restore integration, Dashboard 149 tests/build, security-quality and container builds passed.
+- [ ] Merge PR #385 and verify the production Bot/API/Dashboard release with correct Railway service IDs; PostgreSQL remains unchanged.
+- [x] No panel row, Discord message, ticket or transcript is deleted.
+
