@@ -6,7 +6,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 **Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 774 implemented.**
 
-Parts 767–772 are merged and CI-verified; Parts 767–771 are deployed to Railway production. The current production application source is `34f1052af54f1b3778d273c6464e843905dbe939`; the Bot, API and Dashboard deployments are successful and their latest runtime verifiers passed. Part 772's moderation-case pagination deduplication is included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 774 because the production checklist through Part 774 is complete.
+Parts 767–772 are merged and CI-verified; Parts 767–771 are deployed to Railway production. The current production application source is `8751bf618d18ec937d263c39165f7ca6c975ed72`; the Bot, API and Dashboard deployments are successful and their latest runtime verifiers passed. Part 772's moderation-case pagination deduplication is included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 774 because the production checklist through Part 774 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2799,3 +2799,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 
 Part 774 follow-up: the earlier README deployment-pause statements are explicitly labelled as historical snapshots superseded by the verified Part 773/774 production rollout; they are retained for audit history, not current release status.
+
+
+### Part 775 — Moderation pagination cursor progress guard
+
+- Validate API-provided moderation pagination cursors as positive safe integers.
+- On appended pages, accept only a strictly decreasing cursor; equal, increasing or malformed cursors terminate pagination instead of repeatedly fetching the same/overlapping page.
+- Preserve stable-ID deduplication, current item ordering, filters, guild isolation and request-generation guards.
+- Add a regression for an increasing cursor; release checklist tracks CI and production rollout separately.

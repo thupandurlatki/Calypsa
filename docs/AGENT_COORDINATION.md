@@ -802,3 +802,11 @@ No data, backups, branches, services or database records deleted.
 - Part 772 implementation PR #362 merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; CI #3570/#3571 passed 7/7. The previously open docs-only PR #363 is superseded because its rollout blocker is stale; the documentation and review evidence are now recorded in Part 774.
 - Full CI for the latest Part 773 docs merge: PR run #53230431350 and post-merge run #53230649779 passed all 7/7 jobs (Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds).
 - No code/data/schema/secret/billing/infrastructure mutation or deletion in this documentation reconciliation; no paid agent dispatch.
+
+
+## Part 775 — moderation pagination cursor progress guard (2027-01-02)
+- Issue #368 / branch fix/part-775-moderation-cursor-progress.
+- Hardened dashboard/src/App.tsx: moderation pagination now accepts only positive safe-integer cursors, and an appended page must return a strictly lower cursor than the one requested. Equal/increasing/malformed cursors terminate pagination, preventing repeated-page loops while preserving already rendered cases.
+- Added a regression for an increasing cursor and adjusted the existing overlapping-page regression to exercise an equal cursor and assert that pagination stops. Stable case-ID deduplication, item order, filters, guild isolation, request-generation guards and permission checks are preserved.
+- README, roadmap, release checklist and agent handoff now record Part 775. README Phase 16 marker intentionally remains Part 774 until all Part 775 CI and production release gates are complete.
+- Latest production baseline before this part: main 8751bf618d18ec937d263c39165f7ca6c975ed72, Bot/API/Dashboard deployed; PostgreSQL unchanged. No paid agent dispatch, data/schema changes, deletion, secrets/variables, billing or infrastructure mutation.

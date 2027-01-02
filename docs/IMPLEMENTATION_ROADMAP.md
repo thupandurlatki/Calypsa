@@ -7267,3 +7267,10 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Verify latest production Bot/API/Dashboard deployments and runtime behavior; preserve PostgreSQL and all existing infrastructure.
 - [x] Ensure roadmap part headings are unique/increasing and README Phase 16 marker equals the latest fully completed release-checklist part.
 - [x] No application code, schema/data, secrets/variables, billing, service/volume or infrastructure mutation; no deletion or paid agent dispatch.
+
+
+### Part 775 — Moderation pagination cursor progress guard
+- [x] Validate moderation history cursors as positive safe integers and require each appended page cursor to be strictly lower than the cursor used for that request.
+- [x] Stop pagination when the API returns an equal, increasing, null or malformed cursor; retain the cases already loaded and their stable-ID deduplication.
+- [x] Add a Dashboard regression for an increasing cursor; existing pagination regression is extended to cover a repeated cursor.
+- [x] Preserve case ordering, filters, guild/request-generation isolation, permission checks and the existing API contract. No schema, migration, command, RBAC, audit-event or lifecycle changes.

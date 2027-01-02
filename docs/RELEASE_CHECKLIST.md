@@ -2087,3 +2087,11 @@ Use this checklist for every production release. CI success and production appro
 - [x] Verify latest production Bot/API/Dashboard deployments and runtime behavior; leave PostgreSQL and infrastructure unchanged.
 - [x] Confirm README Phase 16 marker matches the latest fully completed roadmap/checklist part; unique, strictly increasing roadmap headings.
 - [x] No application, database, data, secret, billing, service, volume or infrastructure mutation; no deletions or paid agents.
+
+
+## Part 775 — Moderation pagination cursor progress guard
+- [x] Validate moderation next_cursor values as positive safe integers.
+- [x] Require strictly decreasing cursors for appended pages; stop pagination on equal/increasing/malformed cursors to prevent repeated-page loops.
+- [x] Add regressions for repeated and increasing cursors; retain stable-ID deduplication and request/guild isolation.
+- [ ] PR CI and post-merge CI pass on Python 3.11–3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds.
+- [ ] Merge to main, deploy the latest main commit to existing Railway Bot/API/Dashboard services, and verify Bot logs, API readiness/database connectivity and Dashboard browser rendering.

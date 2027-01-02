@@ -1577,6 +1577,25 @@ it("hides moderation case history when logs.view is not granted", async () => {
   expect(screen.queryByRole("link", { name: "Export cases CSV" })).not.toBeInTheDocument();
 });
 
+it("stops moderation pagination when the API cursor does not advance", async () => {
+  const firstCase = { id: 9, case_number: 12, target_user_id: "123456789", moderator_user_id: "987654321", action: "ban", reason: "Repeated abuse", status: "completed", duration_seconds: null, created_at: "2026-12-20T10:00:00+00:00", expires_at: null, updated_at: "2026-12-20T10:00:00+00:00" };
+  const secondCase = { ...firstCase, id: 8, case_number: 11 };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace()))
+    .mockResolvedValueOnce(jsonResponse({ cases: [firstCase], next_cursor: 9 }))
+    .mockResolvedValueOnce(jsonResponse({ cases: [secondCase], next_cursor: 12 }));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  fireEvent.click(await screen.findByRole("button", { name: "Load / refresh cases" }));
+  expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
+  expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Load more cases" })).not.toBeInTheDocument();
+});
+
 it("reports clipboard failures when copying moderation case details", async () => {
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -1606,7 +1625,7 @@ it("loads, filters and paginates moderation case history", async () => {
     .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
     .mockResolvedValueOnce(jsonResponse(workspace()))
     .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: 9 }))
-    .mockResolvedValueOnce(jsonResponse({ cases: [{ ...cases[0] }, { ...cases[0], id: 8, case_number: 11 }], next_cursor: null }))
+    .mockResolvedValueOnce(jsonResponse({ cases: [{ ...cases[0] }, { ...cases[0], id: 8, case_number: 11 }], next_cursor: 9 }))
     .mockResolvedValueOnce(jsonResponse({ cases, next_cursor: 9 }));
   vi.stubGlobal("fetch", fetchMock);
   render(<App />);
@@ -1626,6 +1645,7 @@ it("loads, filters and paginates moderation case history", async () => {
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
   expect(screen.getAllByText(/#12 · BAN · completed/i)).toHaveLength(1);
   expect(screen.getByRole("list", { name: "Moderation cases" }).querySelectorAll("li")).toHaveLength(3);
+  expect(screen.queryByRole("button", { name: "Load more cases" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
   await waitFor(() => expect(fetchMock.mock.calls.some(call => String(call[0]).includes("/moderation/cases?limit=10"))).toBe(true));
   expect(screen.getByLabelText("Filter moderation cases by action")).toHaveValue("");
