@@ -2811,15 +2811,15 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 
 ### Part 776 — Audit-history pagination cursor validation
 
-- Reuse one positive-safe-integer history cursor normalizer for audit and moderation history.
-- Validate workspace, audit filter/clear, and appended-page cursor metadata; stop pagination for invalid, equal or increasing cursors.
-- Add regressions for malformed initial audit cursors and repeated cursors on appended audit pages.
-- No API/schema/data/RBAC/command/infrastructure changes; release gates remain pending CI and production verification.
-
-
-### Part 776 — Audit-history pagination cursor validation
-
 - Dashboard audit history accepts only positive safe-integer cursors from workspace, filter, clear-filter and appended-page responses.
 - Appended pages must return a strictly decreasing cursor; invalid, repeated or increasing cursors stop pagination while retaining loaded events and stable-ID deduplication.
 - The shared cursor normalizer is also used by moderation history (Part 775).
 - PR and post-merge CI passed 7/7 jobs; Python 3.11–3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard 139 tests/build, security-quality and container builds. Railway Bot/API/Dashboard deployments and runtime verifiers passed; PostgreSQL unchanged.
+
+
+### Part 777 — Moderation clear-filter cursor normalization
+
+- Fixed a missed Part 775/776 ingress path: clearing moderation filters previously assigned the API's `next_cursor` directly to Dashboard state, bypassing the shared positive-safe-integer cursor validator.
+- The clear-filter response now normalizes its cursor and defensively treats a malformed `cases` collection as an empty list, matching the normal moderation-load path.
+- Added regressions for negative, fractional, unsafe-integer and string cursors, plus a malformed cases collection.
+- Implementation is in PR #374. The README Phase 16 release marker intentionally remains at Part 776 until PR CI, merge, production deployment and runtime verification are complete.
