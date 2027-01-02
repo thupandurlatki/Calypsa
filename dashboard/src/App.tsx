@@ -874,7 +874,7 @@ export default function App() {
       setAuditTargetId("");
       setAuditFrom("");
       setAuditTo("");
-      setAuditEvents(payload.events);
+      setAuditEvents(Array.isArray(payload.events) ? payload.events : []);
       setAuditCursor(normalizeHistoryCursor(payload.next_cursor));
       setAuditAppliedFilters("");
     } catch (reason) {
