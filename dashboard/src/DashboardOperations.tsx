@@ -85,6 +85,7 @@ type Props = {
   canModerateKick: boolean;
   canModerateBan: boolean;
   canModerateSoftban: boolean;
+  canManageDiscordRoles: boolean;
 };
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -113,7 +114,8 @@ export default function DashboardOperations({
   guildId, canManageBackups, canManageAutomation, canSchedule,
   canRequestSchedule, canApproveSchedules, canRequestMassban,
   canReviewMassban, canExecuteMassban, canBypassMassban, canViewCaseNotes, canAddCaseNotes,
-  canModerateWarn, canModerateTimeout, canModerateKick, canModerateBan, canModerateSoftban
+  canModerateWarn, canModerateTimeout, canModerateKick, canModerateBan, canModerateSoftban,
+  canManageDiscordRoles
 }: Props) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -138,6 +140,9 @@ export default function DashboardOperations({
   const [moderationReason, setModerationReason] = useState("");
   const [moderationDuration, setModerationDuration] = useState("3600");
   const [moderationConfirmation, setModerationConfirmation] = useState("");
+  const [discordRoleName, setDiscordRoleName] = useState("");
+  const [discordRoleColor, setDiscordRoleColor] = useState("#5865F2");
+  const [discordRoleConfirmation, setDiscordRoleConfirmation] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [restoreAuthorization, setRestoreAuthorization] = useState<RestoreAuthorization | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
@@ -159,6 +164,7 @@ export default function DashboardOperations({
   const canViewMassban = canRequestMassban || canReviewMassban;
   const canViewCaseNoteTools = canViewCaseNotes || canAddCaseNotes;
   const canViewModerationActions = canModerateWarn || canModerateTimeout || canModerateKick || canModerateBan || canModerateSoftban;
+  const canViewDiscordRoleCreate = canManageDiscordRoles;
 
   async function refreshOperations() {
     const generation = ++loadGeneration.current;
@@ -221,6 +227,9 @@ export default function DashboardOperations({
     setModerationReason("");
     setModerationDuration("3600");
     setModerationConfirmation("");
+    setDiscordRoleName("");
+    setDiscordRoleColor("#5865F2");
+    setDiscordRoleConfirmation("");
     setPreview(null);
     setRestoreAuthorization(null);
     setRestorePhrase("");
@@ -240,7 +249,7 @@ export default function DashboardOperations({
     if (open && !loaded) void refreshOperations();
     // The panel deliberately loads on demand to keep initial dashboard sign-in lightweight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban, canViewModerationActions]);
+  }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban, canViewModerationActions, canViewDiscordRoleCreate]);
 
   async function createBackup() {
     const operationGuildId = guildId;
@@ -360,6 +369,56 @@ export default function DashboardOperations({
     } catch (reason) {
       if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Scheduled message could not be created.");
+    } finally {
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
+    }
+  }
+
+  async function queueDiscordRoleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
+    const name = discordRoleName.trim();
+    if (
+      !name || name.length > 100 || name.toLowerCase() === "@everyone" || name.toLowerCase() === "@here"
+      || /[\x00-\x1f\x7f]/.test(name)
+    ) {
+      setError("Role name must contain 1–100 printable characters.");
+      return;
+    }
+    if (!/^#[0-9a-fA-F]{6}$/.test(discordRoleColor)) {
+      setError("Choose a six-digit hex colour.");
+      return;
+    }
+    if (discordRoleConfirmation !== "CREATE DISCORD ROLE") {
+      setError("Type CREATE DISCORD ROLE to confirm this action.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest<{ job_id:number; status:string; name:string; queued:boolean }>(
+        base + "/discord-roles",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            color_hex: discordRoleColor,
+            confirmation: discordRoleConfirmation
+          })
+        }
+      );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setNotice(
+        `Discord role "${result.name}" was queued as job #${result.job_id}. `
+        + "The bot creates it with no permissions, no hoist and no mentionable flag after rechecking live roles.manage and Discord Manage Roles."
+      );
+      setDiscordRoleName("");
+      setDiscordRoleConfirmation("");
+      setLoaded(false);
+    } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setError(reason instanceof Error ? reason.message : "Discord role creation could not be queued.");
     } finally {
       if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
@@ -605,7 +664,7 @@ export default function DashboardOperations({
     && massbanReason.trim().length > 0 && massbanConfirmation === massbanConfirmationPhrase;
   if (
     !canManageBackups && !canViewAutomation && !canViewMassban
-    && !canViewCaseNoteTools && !canViewModerationActions
+    && !canViewCaseNoteTools && !canViewModerationActions && !canViewDiscordRoleCreate
   ) return null;
 
   return (
@@ -751,6 +810,38 @@ export default function DashboardOperations({
                   ))}
                 </ul>
               ) : loaded && <p className="empty-state" role="status">No scheduled jobs are available for this account.</p>}
+            </section>
+          )}
+          {canViewDiscordRoleCreate && (
+            <section className="operations-subpanel" aria-label="Discord role creation">
+              <div className="operations-subheading">
+                <div>
+                  <h3>Create a Discord role</h3>
+                  <p>Creates a safe default role only. Permission bitfields, role position, hoist and mentionability are not editable here; role deletion and member assignment remain separate bot-side workflows.</p>
+                </div>
+                <span className="guild-count">NO PERMISSIONS</span>
+              </div>
+              <form className="operations-form" onSubmit={event => void queueDiscordRoleCreate(event)}>
+                <label>
+                  <span>Discord role name</span>
+                  <input value={discordRoleName} maxLength={100}
+                    onChange={event => setDiscordRoleName(event.target.value)} required />
+                </label>
+                <label>
+                  <span>Role colour</span>
+                  <input type="color" aria-label="Discord role colour" value={discordRoleColor}
+                    onChange={event => setDiscordRoleColor(event.target.value)} />
+                </label>
+                <label className="operations-wide">
+                  <span>Type CREATE DISCORD ROLE to confirm</span>
+                  <input value={discordRoleConfirmation} autoComplete="off"
+                    onChange={event => setDiscordRoleConfirmation(event.target.value)} required />
+                </label>
+                <button type="submit" className="secondary-button"
+                  disabled={busy || !discordRoleName.trim() || discordRoleConfirmation !== "CREATE DISCORD ROLE"}>
+                  {busy ? "Queueing…" : "Queue Discord role creation"}
+                </button>
+              </form>
             </section>
           )}
           {canViewModerationActions && (

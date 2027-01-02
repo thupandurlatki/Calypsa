@@ -56,10 +56,56 @@ const defaultProps = {
   canModerateTimeout: false,
   canModerateKick: false,
   canModerateBan: false,
-  canModerateSoftban: false
+  canModerateSoftban: false,
+  canManageDiscordRoles: false
 };
 
 describe("DashboardOperations", () => {
+  it("queues a confirmed safe default Discord role creation", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/discord-roles")) {
+        return jsonResponse({ job_id: 89, status: "queued", name: "Community Helper", queued: true }, 202);
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations
+      {...defaultProps}
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canManageDiscordRoles={true}
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByRole("region", { name: "Discord role creation" })).toBeInTheDocument();
+    expect(screen.getByText(/Permission bitfields, role position, hoist and mentionability are not editable/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Discord role name"), {
+      target: { value: "Community Helper" }
+    });
+    fireEvent.change(screen.getByLabelText("Discord role colour"), {
+      target: { value: "#5865F2" }
+    });
+    fireEvent.change(screen.getByLabelText("Type CREATE DISCORD ROLE to confirm"), {
+      target: { value: "CREATE DISCORD ROLE" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Queue Discord role creation" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/discord-roles",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          name: "Community Helper",
+          color_hex: "#5865f2",
+          confirmation: "CREATE DISCORD ROLE"
+        })
+      })
+    ));
+    expect(await screen.findByText(/queued as job #89/)).toBeInTheDocument();
+  });
+
   it("queues one confirmed moderation action through the durable bot worker", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

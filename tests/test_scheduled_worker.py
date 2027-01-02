@@ -1210,3 +1210,186 @@ async def test_dashboard_moderation_worker_fails_closed_when_target_left_server(
             "reason": "Dashboard warning",
             "duration_seconds": None,
         }, 99)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_role_creation_worker_creates_no_permission_role_and_audits(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=True))
+    bot_member = SimpleNamespace(
+        id=999,
+        guild_permissions=SimpleNamespace(manage_roles=True),
+        top_role=SimpleNamespace(position=50),
+    )
+    created = SimpleNamespace(
+        id=777, name="Community Helper", colour=discord.Colour(0x5865F2),
+    )
+    calls = []
+    audit_rows = []
+
+    class Guild:
+        owner_id = 900
+        roles = []
+
+        async def fetch_member(self, user_id):
+            return {42: actor, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return list(self.roles)
+
+        async def create_role(self, **kwargs):
+            calls.append(kwargs)
+            self.roles.append(created)
+            return created
+
+    guild = Guild()
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, guild_id):
+            assert guild_id == 100
+            return guild
+
+    class Session:
+        def add(self, row):
+            audit_rows.append(row)
+
+        async def commit(self):
+            return None
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def allowed(self, subject, permission):
+        assert subject.guild_id == 100
+        assert subject.user_id == 42
+        assert permission == "roles.manage"
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    result = await worker._execute_role_action(100, {
+        "action": "create", "actor_id": 42, "name": "Community Helper", "color": 0x5865F2,
+    }, 91)
+
+    assert result == 777
+    assert len(calls) == 1
+    assert calls[0]["name"] == "Community Helper"
+    assert calls[0]["permissions"].value == 0
+    assert calls[0]["colour"].value == 0x5865F2
+    assert calls[0]["hoist"] is False
+    assert calls[0]["mentionable"] is False
+    assert len(audit_rows) == 1
+    assert audit_rows[0].event_type == "discord_role_created"
+    assert audit_rows[0].actor_id == 42
+    assert audit_rows[0].target_id == 777
+    assert audit_rows[0].details["permissions"] == 0
+    assert audit_rows[0].details["job_id"] == 91
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_role_creation_worker_rejects_duplicate_names(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=True))
+    bot_member = SimpleNamespace(
+        id=999, guild_permissions=SimpleNamespace(manage_roles=True),
+        top_role=SimpleNamespace(position=50),
+    )
+
+    class Guild:
+        owner_id = 900
+        roles = []
+
+        async def fetch_member(self, user_id):
+            return {42: actor, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return [SimpleNamespace(name="community helper")]
+
+        async def create_role(self, **kwargs):
+            raise AssertionError("duplicate Discord role must not be created")
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, _guild_id):
+            return Guild()
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def allowed(self, _subject, _permission):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    with pytest.raises(SchedulerError, match="already exists"):
+        await worker._execute_role_action(100, {
+            "action": "create", "actor_id": 42, "name": "Community Helper", "color": 0,
+        }, 92)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_discord_role_creation_worker_rechecks_discord_manage_roles(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=False))
+    bot_member = SimpleNamespace(
+        id=999, guild_permissions=SimpleNamespace(manage_roles=True),
+        top_role=SimpleNamespace(position=50),
+    )
+
+    class Guild:
+        owner_id = 900
+        roles = []
+
+        async def fetch_member(self, user_id):
+            return {42: actor, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return []
+
+        async def create_role(self, **kwargs):
+            raise AssertionError("missing actor permission must block role creation")
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, _guild_id):
+            return Guild()
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def allowed(self, _subject, _permission):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    with pytest.raises(SchedulerError, match="operator needs Discord Manage Roles"):
+        await worker._execute_role_action(100, {
+            "action": "create", "actor_id": 42, "name": "Community Helper", "color": 0,
+        }, 93)

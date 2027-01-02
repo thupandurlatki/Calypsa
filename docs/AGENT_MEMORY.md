@@ -894,3 +894,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Current production source: `01314d68c936968286518419cccf7a4f0ac0c142`. PRs #394, #396 and #398 merged; Part 786 post-merge CI #53308402844 passed 7/7 jobs.
 - Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` are SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7` (0 traceback matches/60s), API `11a0a603-a003-40f8-a250-f3b7312b1a1b` (ready, DB connected, HTTP 200), Dashboard `31076280-a987-49f6-a014-7079613bdc6b` (public sign-in entry visible), all VERIFIED.
 - Production environment 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. No schema/data/resource deletion or paid agent/model/VM/automation/billing/infrastructure changes.
+
+## Part 787 in progress — Safe Discord role creation from Extended Management (2027-01-02)
+- Issue #400; branch feat/part-787-dashboard-discord-role-create.
+- Adds POST /api/v1/guilds/{guild_id}/discord-roles guarded by roles.manage before DB access. Strict payload: printable name (1–100 chars), optional #RRGGBB, exact CREATE DISCORD ROLE; API queues one role_action job and never calls Discord.
+- Dashboard adds a safe role creation form and capability flag. Worker re-fetches actor/bot/current roles, rechecks RBAC and Discord Manage Roles, rejects duplicate case-insensitive names, serializes creation within the guild worker and creates only a no-permissions/non-hoisted/non-mentionable role. Records discord_role_created audit metadata.
+- Role deletion and manual member-role assignment remain bot-side; no role permissions or position can be set from the Dashboard. Tests/docs added; CI/review/deployment pending. No schema/data reset, deletion, paid agent/model/VM/automation or billing/infrastructure change.

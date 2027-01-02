@@ -25,7 +25,7 @@ from calypsa.community import CommunityService
 from calypsa.community_workflows import CommunityWorkflowService
 from calypsa.database import Database
 from calypsa.massban_approvals import MassbanApprovalError, MassbanExecutionOutcomeUnknown, execute_approved_massban
-from calypsa.models import ChannelLockState
+from calypsa.models import AuditLogEntry, ChannelLockState
 from calypsa.moderation import ModerationError, ModerationOutcomeUnknown, ModerationService
 from calypsa.rbac import RBACService, Subject
 from calypsa.role_lifecycle import (
@@ -91,6 +91,7 @@ class ScheduledJobWorker:
         }
         self._stopping = asyncio.Event()
         self._last_retention_cleanup = 0.0
+        self._discord_role_create_locks: dict[int, asyncio.Lock] = {}
 
     def register(self, job_type: str, handler: JobHandler) -> None:
         """Register a trusted handler at startup; never from job payload data."""
@@ -325,7 +326,83 @@ class ScheduledJobWorker:
             raise ChannelManagementError("Lockdown partially completed; one or more channels need inspection.")
         return guild_id
 
+    async def _execute_discord_role_create(
+        self, guild_id: int, payload: dict[str, object], job_id: int,
+    ) -> int:
+        actor_id, name, color = payload.get("actor_id"), payload.get("name"), payload.get("color", 0)
+        if type(actor_id) is not int or actor_id <= 0 or not isinstance(name, str) or type(color) is not int:
+            raise SchedulerError("Dashboard Discord-role creation payload is invalid.")
+        name = name.strip()
+        if (
+            not name or len(name) > 100
+            or name.casefold() in {"@everyone", "@here"}
+            or any(ord(character) < 32 or ord(character) == 127 for character in name)
+        ):
+            raise SchedulerError("Discord role name must contain 1–100 printable characters.")
+        if not 0 <= color <= 0xFFFFFF:
+            raise SchedulerError("Discord role colour is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        if guild is None:
+            raise SchedulerError("The target server is no longer available to Calypsa.")
+        bot_user = self.bot.user
+        if bot_user is None:
+            raise SchedulerError("Calypsa's Discord identity is not ready.")
+        try:
+            actor = await guild.fetch_member(actor_id)
+            bot_member = await guild.fetch_member(bot_user.id)
+        except discord.NotFound:
+            raise SchedulerError("The dashboard operator or Calypsa is no longer in this server.") from None
+        except discord.HTTPException:
+            raise SchedulerError("Calypsa could not verify current role-management permissions.") from None
+        subject = Subject(
+            guild_id=guild_id, user_id=actor_id,
+            is_guild_owner=(actor_id == guild.owner_id),
+        )
+        async with self.database.session() as session:
+            allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+        if not allowed:
+            raise SchedulerError("Actor no longer has Calypsa permission: roles.manage.")
+        if not actor.guild_permissions.manage_roles:
+            raise SchedulerError("The dashboard operator needs Discord Manage Roles permission.")
+        if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
+            raise SchedulerError("Calypsa needs Discord Manage Roles permission and a manageable role position.")
+        lock = self._discord_role_create_locks.setdefault(guild_id, asyncio.Lock())
+        async with lock:
+            try:
+                current_roles = await guild.fetch_roles()
+            except discord.HTTPException:
+                raise SchedulerError("Calypsa could not inspect the current Discord role list.") from None
+            if any(role.name.casefold() == name.casefold() for role in current_roles):
+                raise SchedulerError("A Discord role with this name already exists.")
+            created = await guild.create_role(
+                name=name,
+                permissions=discord.Permissions.none(),
+                colour=discord.Colour(color),
+                hoist=False,
+                mentionable=False,
+                reason=f"Dashboard Discord role creation by {actor} ({actor_id})",
+            )
+            async with self.database.session() as session:
+                session.add(AuditLogEntry(
+                    guild_id=guild_id,
+                    event_type="discord_role_created",
+                    actor_id=actor_id,
+                    target_id=int(created.id),
+                    details={
+                        "job_id": job_id,
+                        "role_name": created.name,
+                        "color": int(created.colour.value),
+                        "permissions": 0,
+                        "hoist": False,
+                        "mentionable": False,
+                    },
+                ))
+                await session.commit()
+            return int(created.id)
+
     async def _execute_role_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
+        if payload.get("action") == "create":
+            return await self._execute_discord_role_create(guild_id, payload, job_id)
         if payload.get("action") != "temporary_grant":
             raise SchedulerError("Unsupported dashboard role action.")
         actor_id, user_id, role_id, duration_seconds = (
