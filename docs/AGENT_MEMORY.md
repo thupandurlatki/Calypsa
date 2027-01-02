@@ -874,3 +874,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - The `/community` serializer now includes `ticket_settings` metadata (`category_id`, `staff_role_id`, `transcript_channel_id`, `updated_by`, `updated_at`) through the existing guild-scoped `community.manage` route; the Dashboard hydrates all three inputs from the selected guild response.
 - API tests cover configured metadata; serializer tests cover explicit nulls; Dashboard tests cover hydration and saving one field while retaining the others. No schema/migration, ticket lifecycle or prefix/slash behavior changes.
 - PR/CI/review/deploy pending. No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or infrastructure change.
+
+## Part 785 in progress — Dashboard ticket operations summary (2027-01-02)
+- Issue #395; branch `feat/part-785-dashboard-ticket-operations-summary`.
+- Reuses `CommunityWorkflowService.ticket_operations_summary`, which returns open/closed/other ticket counts and active/inactive panel counts from one aggregate SQL statement without loading ticket rows or transcript content.
+- Adds the summary to the existing `community.manage`-protected `/community` response and renders the five counts in Extended Management, separate from paginated ticket details. Existing bot `;ticket stats` and `/ticket stats` commands remain unchanged.
+- API/UI regression coverage and Dashboard API/feature-map documentation added. PR/CI/review/production rollout pending.
+- No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or infrastructure change.
