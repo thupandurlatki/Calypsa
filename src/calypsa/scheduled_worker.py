@@ -340,6 +340,7 @@ class ScheduledJobWorker:
             or type(role_id) is not int or role_id <= 0
             or action not in {"assign_member", "revoke_member"}
             or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000
+            or any(ord(character) < 32 or ord(character) == 127 for character in reason)
             or actor_id == target_user_id
         ):
             raise SchedulerError("Dashboard Discord member-role payload is invalid.")
