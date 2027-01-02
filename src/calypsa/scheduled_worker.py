@@ -389,15 +389,27 @@ class ScheduledJobWorker:
         try:
             async with lock:
                 try:
+                    actor = await guild.fetch_member(actor_id)
                     target = await guild.fetch_member(target_user_id)
+                    bot_member = await guild.fetch_member(bot_user.id)
                     current_roles = await guild.fetch_roles()
                 except discord.NotFound:
-                    raise SchedulerError("The target member or selected role is no longer available.") from None
+                    raise SchedulerError("The operator, target member or Calypsa is no longer available.") from None
                 except discord.HTTPException:
-                    raise SchedulerError("Calypsa could not refresh the target member's role state.") from None
+                    raise SchedulerError("Calypsa could not refresh current member and role state.") from None
+                async with self.database.session() as session:
+                    allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+                if not allowed or not actor.guild_permissions.manage_roles:
+                    raise SchedulerError("The operator no longer has Calypsa roles.manage and Discord Manage Roles.")
+                if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
+                    raise SchedulerError("Calypsa no longer has Discord Manage Roles permission.")
                 role = next((item for item in current_roles if item.id == role_id), None)
-                if role is None or role.is_default() or role.managed or role >= bot_member.top_role:
-                    raise SchedulerError("The selected role is no longer safely manageable by Calypsa.")
+                if (
+                    role is None or role.is_default() or role.managed
+                    or role >= bot_member.top_role
+                    or (actor_id != guild.owner_id and role >= actor.top_role)
+                ):
+                    raise SchedulerError("The selected role is no longer safely manageable by the operator and Calypsa.")
                 if (role in target.roles) == (action == "assign_member"):
                     return target_user_id
                 audit_event = (
