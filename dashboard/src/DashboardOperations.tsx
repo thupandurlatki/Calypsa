@@ -991,6 +991,9 @@ export default function DashboardOperations({
                     && <small role="alert">{discordRoleCatalogError}</small>}
                   {!discordRoleCatalogLoading && !discordRoleCatalogError && discordRoleCatalog.length === 0
                     && <small>No manageable roles are available to this bot.</small>}
+                  {!discordRoleCatalogLoading && !discordRoleCatalogError && discordRoleCatalog.length > 0
+                    && !discordRoleCatalog.some(role => role.name.toLocaleLowerCase().includes(discordRoleSearch.trim().toLocaleLowerCase()))
+                    && <small>No roles match this search.</small>}
                 </label>
                 <label>
                   <span>Action</span>
