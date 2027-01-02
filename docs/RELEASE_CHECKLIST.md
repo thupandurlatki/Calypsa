@@ -2137,7 +2137,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Validate query parsing, page/limit bounds and `all`/`active`/`inactive` filter values; serialize only the six panel metadata fields.
 - [x] Add API endpoint tests for metadata, pagination arguments, invalid query values and permission denial.
 - [x] Add Dashboard Previous/Next controls, status filter, stale-request guard and loading/error/empty handling.
-- [ ] Add/complete Dashboard tests for page navigation, previous-page behavior, filter resets and malformed page payloads.
+- [x] Add Dashboard tests for first-page loading, next/previous navigation, status-filter reset, empty results and malformed page payloads; wait for authoritative page metadata before enabling Next.
 - [ ] Pass PR CI and advisory reviews; resolve actionable findings.
 - [ ] Merge to `main`, confirm post-merge CI, deploy API/Dashboard/Bot and verify runtime health.
 - [ ] Update README release marker, roadmap, release checklist and shared agent handoff with final production evidence.
