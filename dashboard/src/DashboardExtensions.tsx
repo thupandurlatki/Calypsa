@@ -30,6 +30,15 @@ type CommunityData = {
 };
 
 type TicketPanelStatus = "all" | "active" | "inactive";
+type TicketInventoryStatus = "all" | "open" | "closed" | "other";
+type TicketInventoryItem = {
+  id:number; channel_id:string; opener_id:string; status:string; closed_by:string|null;
+  created_at:string|null; closed_at:string|null; has_transcript:boolean;
+};
+type TicketInventoryPageData = {
+  items:TicketInventoryItem[]; limit:number; page:number; status:TicketInventoryStatus;
+  member_id:string|null; has_more:boolean;
+};
 type TicketPanelPageData = {
   items: NonNullable<CommunityData["ticket_panels"]>;
   limit: number;
@@ -264,12 +273,21 @@ export default function DashboardExtensions({ guildId }: Props) {
   const activeGuildIdRef = useRef(guildId);
   const refreshVersionRef = useRef(0);
   const ticketPanelRequestVersionRef = useRef(0);
+  const ticketRequestVersionRef = useRef(0);
   const isLoadedForCurrentGuild = loaded && loadedGuildId === guildId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
   const [ticketPanelRows, setTicketPanelRows] = useState<NonNullable<CommunityData["ticket_panels"]>>([]);
+  const [ticketRows, setTicketRows] = useState<TicketInventoryItem[]>([]);
+  const [ticketPage, setTicketPage] = useState(1);
+  const [ticketStatus, setTicketStatus] = useState<TicketInventoryStatus>("all");
+  const [ticketMemberInput, setTicketMemberInput] = useState("");
+  const [ticketMemberFilter, setTicketMemberFilter] = useState("");
+  const [ticketHasMore, setTicketHasMore] = useState(false);
+  const [ticketLoading, setTicketLoading] = useState(false);
+  const [ticketError, setTicketError] = useState("");
   const [ticketPanelChannel, setTicketPanelChannel] = useState("");
   const [ticketPanelPage, setTicketPanelPage] = useState(1);
   const [ticketPanelStatus, setTicketPanelStatus] = useState<TicketPanelStatus>("all");
@@ -374,10 +392,14 @@ export default function DashboardExtensions({ guildId }: Props) {
 
   async function refresh() {
     const requestedGuildId = guildId;
+    const guildChanged = loadedGuildId !== requestedGuildId;
     const refreshVersion = ++refreshVersionRef.current;
     ticketPanelRequestVersionRef.current += 1;
+    ticketRequestVersionRef.current += 1;
     setTicketPanelLoading(false);
     setTicketPanelError("");
+    setTicketLoading(false);
+    setTicketError("");
     const requestBase = "/api/v1/guilds/" + encodeURIComponent(requestedGuildId);
     const isCurrentRequest = () => (
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
@@ -429,6 +451,14 @@ export default function DashboardExtensions({ guildId }: Props) {
       setTicketPanelHasMore(false);
       setTicketPanelLoading(false);
       setTicketPanelError("");
+      if (guildChanged) {
+        setTicketRows([]);
+        setTicketPage(1);
+        setTicketStatus("all");
+        setTicketMemberInput("");
+        setTicketMemberFilter("");
+        setTicketHasMore(false);
+      }
       const socialValue = socialData as SocialData | null;
       setSocial(socialValue);
       setSocialCounterChannel(socialValue?.counters[0]?.channel_id ?? "");
@@ -501,13 +531,78 @@ export default function DashboardExtensions({ guildId }: Props) {
       setBoostChannel((communityData as CommunityData | null)?.settings.boost_channel_id ?? "");
       setBoostMessage((communityData as CommunityData | null)?.settings.boost_message ?? "");
       setLoaded(true);
-      if (caps.community) void loadTicketPanelPage(1, "all");
+      if (caps.community) {
+        void loadTicketPage(
+          guildChanged ? 1 : ticketPage,
+          guildChanged ? "all" : ticketStatus,
+          guildChanged ? "" : ticketMemberFilter,
+        );
+        void loadTicketPanelPage(1, "all");
+      }
     } catch (reason) {
       if (isCurrentRequest()) {
         setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
       }
     } finally {
       if (isCurrentRequest()) setBusy(false);
+    }
+  }
+
+  async function loadTicketPage(page: number, status: TicketInventoryStatus, memberId: string) {
+    const requestedGuildId = guildId;
+    const requestVersion = ++ticketRequestVersionRef.current;
+    const normalizedMemberId = memberId.trim();
+    if (normalizedMemberId && !/^[0-9]{1,20}$/.test(normalizedMemberId)) {
+      setTicketError("Opener ID must contain 1–20 digits.");
+      return;
+    }
+    setTicketLoading(true);
+    setTicketError("");
+    try {
+      const query = new URLSearchParams({
+        limit: "25", page: String(page), status,
+      });
+      if (normalizedMemberId) query.set("member_id", normalizedMemberId);
+      const data = await request<TicketInventoryPageData>(
+        base + "/community/tickets?" + query.toString(),
+      );
+      if (
+        activeGuildIdRef.current !== requestedGuildId
+        || ticketRequestVersionRef.current !== requestVersion
+      ) return;
+      if (!Array.isArray(data.items) || data.items.some(item => (
+        !item || !Number.isSafeInteger(item.id) || item.id <= 0
+        || typeof item.channel_id !== "string" || typeof item.opener_id !== "string"
+        || typeof item.status !== "string" || typeof item.has_transcript !== "boolean"
+        || (item.closed_by !== null && typeof item.closed_by !== "string")
+      ))) {
+        setTicketRows([]);
+        setTicketHasMore(false);
+        setTicketError("Ticket inventory response was invalid. Refresh and try again.");
+        return;
+      }
+      if (page > 1 && data.items.length === 0) {
+        setTicketHasMore(false);
+        setTicketError("No more tickets on this page.");
+        return;
+      }
+      setTicketRows(data.items);
+      setTicketPage(Number.isSafeInteger(data.page) && data.page > 0 ? data.page : page);
+      setTicketStatus(status);
+      setTicketMemberFilter(normalizedMemberId);
+      setTicketHasMore(data.has_more === true);
+    } catch (reason) {
+      if (
+        activeGuildIdRef.current === requestedGuildId
+        && ticketRequestVersionRef.current === requestVersion
+      ) {
+        setTicketError(reason instanceof Error ? reason.message : "Ticket inventory could not be loaded.");
+      }
+    } finally {
+      if (
+        activeGuildIdRef.current === requestedGuildId
+        && ticketRequestVersionRef.current === requestVersion
+      ) setTicketLoading(false);
     }
   }
 
@@ -1095,13 +1190,64 @@ export default function DashboardExtensions({ guildId }: Props) {
                     </div>
                   </li>
                 ))}
-                {community.tickets.slice(0, 12).map(item => (
-                  <li key={"t"+item.id}><div><strong>Ticket #{item.id} · {item.status}</strong><span>Channel {item.channel_id} · Opener {item.opener_id}</span></div>
-                    {item.status === "open" && <button type="button" className="danger-button" disabled={busy} onClick={()=>void mutate(async()=>{
+                <li key="ticket-inventory-heading">
+                  <div>
+                    <strong>Ticket inventory and history</strong>
+                    <span>Guild-scoped metadata only · Transcript contents are never returned to the Dashboard.</span>
+                  </div>
+                  <div className="operation-actions">
+                    <label>
+                      Ticket status
+                      <select aria-label="Ticket status filter" className="secondary-button"
+                        value={ticketStatus} disabled={ticketLoading}
+                        onChange={event => void loadTicketPage(1, event.target.value as TicketInventoryStatus, ticketMemberFilter)}>
+                        <option value="all">All</option>
+                        <option value="open">Open</option>
+                        <option value="closed">Closed</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                    <form className="operations-form" aria-label="Ticket opener filter" onSubmit={event => {
+                      event.preventDefault();
+                      void loadTicketPage(1, ticketStatus, ticketMemberInput);
+                    }}>
+                      <label>
+                        <span>Opener Discord ID</span>
+                        <input aria-label="Ticket opener Discord ID" inputMode="numeric" maxLength={20}
+                          value={ticketMemberInput} disabled={ticketLoading}
+                          onChange={event => setTicketMemberInput(event.target.value)} placeholder="Optional member ID" />
+                      </label>
+                      <button type="submit" className="secondary-button" disabled={ticketLoading}>Apply</button>
+                      <button type="button" className="secondary-button" disabled={ticketLoading || !ticketMemberFilter}
+                        onClick={() => { setTicketMemberInput(""); void loadTicketPage(1, ticketStatus, ""); }}>Clear</button>
+                    </form>
+                    <span>Page {ticketPage}</span>
+                    <button type="button" className="secondary-button" aria-label="Previous ticket page"
+                      disabled={ticketLoading || ticketPage <= 1}
+                      onClick={() => void loadTicketPage(ticketPage - 1, ticketStatus, ticketMemberFilter)}>Previous</button>
+                    <button type="button" className="secondary-button" aria-label="Next ticket page"
+                      disabled={ticketLoading || !ticketHasMore}
+                      onClick={() => void loadTicketPage(ticketPage + 1, ticketStatus, ticketMemberFilter)}>Next</button>
+                  </div>
+                  {ticketLoading && <small>Loading tickets…</small>}
+                  {ticketError && <p role="alert">{ticketError}</p>}
+                </li>
+                {ticketRows.map(item => (
+                  <li key={"t"+item.id}>
+                    <div>
+                      <strong>Ticket #{item.id} · {item.status}</strong>
+                      <span>Channel {item.channel_id} · Opener {item.opener_id} · Created {date(item.created_at)}</span>
+                      <span>Closed by {item.closed_by ?? "—"} · Closed {date(item.closed_at)}</span>
+                      <span>{item.has_transcript ? "Transcript retained" : "No transcript stored"}</span>
+                    </div>
+                    {item.status === "open" && <button type="button" className="danger-button" disabled={busy || ticketLoading} onClick={()=>void mutate(async()=>{
                       await request(base+"/community/tickets/close",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({channel_id:item.channel_id})});
                     },"Ticket close queued to the bot.")}>Close ticket</button>}
                   </li>
                 ))}
+                {ticketRows.length === 0 && !ticketLoading && !ticketError && (
+                  <li key="ticket-inventory-empty"><span>No tickets match this filter.</span></li>
+                )}
                 <li key="ticket-panels-heading">
                   <div>
                     <strong>Persistent ticket panels</strong>
