@@ -7337,7 +7337,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] No ticket/panel/message deletion, transcript exposure, schema migration, data reset, unrelated infrastructure/billing change or paid agent dispatch.
 
 
-### Part 782 — Dashboard persistent ticket-panel publishing (implementation submitted; CI/release pending)
+### Part 782 — Dashboard persistent ticket-panel publishing (completed 2027-01-02)
 
 - [x] Add guild-scoped `POST /api/v1/guilds/{guild_id}/community/ticket-panels`, requiring `community.manage` before database or Discord access.
 - [x] Validate the selected channel against the requested guild's live channel list, require a text channel and an existing configured ticket category.
@@ -7346,7 +7346,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add the Dashboard text-channel picker, busy/validation state, single-attempt POST, success feedback and inventory refresh while preserving existing prefix/slash publishing commands.
 - [x] Add API payload, guild/RBAC, invalid-channel, staged-activation, audit and no-retry tests; add Dashboard success and uncertain-outcome/no-retry tests.
 - [x] Update Dashboard API and feature-map documentation.
-- [ ] Complete PR #388 CI and advisory review, fix all actionable findings, and merge only after required checks pass.
-- [ ] Deploy Bot/API/Dashboard from the merged main commit and verify runtime health; PostgreSQL must remain unchanged.
-- [ ] Update README, release checklist, shared memory and coordination with final commit/deployment/verifier evidence.
-- [ ] Confirm no panel, message, ticket, transcript, database row, branch, service or resource is deleted; no schema migration or paid agent/billing operation is introduced.
+- [x] Gemini final-head review on `bfdbaf62896e4380b0959f8b5dd8684d145c56a4` found no actionable findings. Optional review feedback about future snowflake-length changes was checked; current validation intentionally matches the backend's signed-BIGINT contract.
+- [x] PR #388 merged as `3727b6186075cbb5e70668069fcf99a019c929c7`. PR CI #53298238323 and post-merge CI #53298499489 each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,670 tests / 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. An earlier run caught the missing README Part 782 release-history heading; it was added and the final matrix passed.
+- [x] Railway Bot `9db09bce-86f3-4834-9ee8-9f6afaf18798`, API `925d6252-618f-49e6-b05b-451e04ab2d5f`, Dashboard `58b12676-60f3-4e3c-a3d3-11fc2dbcc665` deployed SUCCESS on the merged commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] Runtime verifiers passed: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 traceback matches/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (`/health/ready` HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (public server-management and Discord sign-in controls visible).
+- [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, schema migration, DB reset, paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change. Issue #172 remains open because its Railway Cloud Agent dispatch acceptance is billable and blocked by HTTP 402.
