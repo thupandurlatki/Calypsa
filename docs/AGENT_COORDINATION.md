@@ -816,3 +816,12 @@ No data, backups, branches, services or database records deleted.
 - PR #369 merged as bcbf712a252b6d85dc674a22ed4367f77877af36. PR CI #53236292569 and post-merge CI #53236520294 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron advisory reviews found no actionable findings.
 - Production Bot a2f27291-1ecc-4bf7-974f-b9c5bff99ece, API 85b845c6-b812-489a-b088-46420e908de2 and Dashboard 3d464aa0-4753-4f9f-a8a9-e8bdc1575e06 all SUCCESS on the same merged main commit. Verifiers: Bot 28d9dd44-d084-450d-9b37-52a6504c7a80 VERIFIED (0 traceback matches / 60s); API 3b99cf5c-1980-4119-8254-24ee66c8291a VERIFIED (HTTP 200, database connected, 714 ms); Dashboard d15cc3b3-9358-48e4-9d84-a2f4ee1a0f48 VERIFIED (Dashboard title and Discord sign-in visible).
 - PostgreSQL unchanged; 4/4 services online, one replica each, zero warnings/criticals/recent failures, no pending work. README Phase 16 marker advances through Part 775. No destructive changes, DB/schema/data changes, billing or infrastructure changes; no paid agent dispatch.
+
+
+## Part 776 — audit-history cursor validation (2027-01-02)
+- Issue #372 / branch `fix/part-776-audit-cursor-validation`.
+- Introduced `normalizeHistoryCursor` and applied it to workspace audit cursors, audit filter/clear responses and appended audit pages. Only positive safe integers are accepted.
+- Appended audit cursors must strictly decrease. Equal/increasing/malformed cursor metadata stops pagination; stable event ID deduplication and existing event order are preserved.
+- Reused the normalizer for Part 775 moderation pagination to keep cursor rules consistent.
+- Added Dashboard regressions for invalid initial audit cursors and repeated cursors on appended pages. PR/post-merge CI and Railway rollout remain pending.
+- No schema/data changes, deletion, secrets/variables, billing or infrastructure mutation.

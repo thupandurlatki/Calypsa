@@ -75,6 +75,10 @@ type DashboardSecuritySettings = {
   alert_channel_id: string | null;
 };
 
+function normalizeHistoryCursor(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
 function normalizeAuditSnowflake(value: string): string | null {
   const normalized = value.trim().replace(/^0+/, "");
   if (!normalized) return value.trim() ? null : "";
@@ -379,7 +383,7 @@ export default function App() {
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
       setAuditEvents(workspace.can_view_audit ? workspace.audit?.events ?? [] : []);
-      setAuditCursor(workspace.can_view_audit ? workspace.audit?.next_cursor ?? null : null);
+      setAuditCursor(workspace.can_view_audit ? normalizeHistoryCursor(workspace.audit?.next_cursor) : null);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setError(reason instanceof Error ? reason.message : "An unexpected error occurred.");
@@ -745,7 +749,7 @@ export default function App() {
       const payload = (await response.json()) as { events: DashboardAuditEvent[]; next_cursor: number | null };
       if (requestId !== selectionRequestId.current) return;
       setAuditEvents(payload.events);
-      setAuditCursor(payload.next_cursor);
+      setAuditCursor(normalizeHistoryCursor(payload.next_cursor));
       const appliedFilters = new URLSearchParams(query);
       appliedFilters.delete("limit");
       setAuditAppliedFilters(appliedFilters.toString());
@@ -784,10 +788,9 @@ export default function App() {
         return append ? [...current, ...uniqueCases] : uniqueCases;
       });
       setModerationHasLoaded(true);
-      const nextCursor = payload.next_cursor;
-      const cursorIsValid = typeof nextCursor === "number" && Number.isSafeInteger(nextCursor) && nextCursor > 0;
-      const cursorAdvances = !append || (moderationCursor !== null && cursorIsValid && nextCursor < moderationCursor);
-      setModerationCursor(cursorIsValid && cursorAdvances ? nextCursor : null);
+      const nextCursor = normalizeHistoryCursor(payload.next_cursor);
+      const cursorAdvances = !append || (moderationCursor !== null && nextCursor !== null && nextCursor < moderationCursor);
+      setModerationCursor(cursorAdvances ? nextCursor : null);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
   }
@@ -872,7 +875,7 @@ export default function App() {
       setAuditFrom("");
       setAuditTo("");
       setAuditEvents(payload.events);
-      setAuditCursor(payload.next_cursor);
+      setAuditCursor(normalizeHistoryCursor(payload.next_cursor));
       setAuditAppliedFilters("");
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
@@ -912,8 +915,8 @@ export default function App() {
         });
         return [...current, ...uniqueEvents];
       });
-      const nextCursor = typeof payload.next_cursor === "number" ? payload.next_cursor : null;
-      setAuditCursor(nextCursor !== null && nextCursor >= auditCursor ? null : nextCursor);
+      const nextCursor = normalizeHistoryCursor(payload.next_cursor);
+      setAuditCursor(nextCursor !== null && nextCursor < auditCursor ? nextCursor : null);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
         setAuditError(reason instanceof Error ? reason.message : "More audit history is temporarily unavailable.");

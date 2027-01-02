@@ -2807,3 +2807,11 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - On appended pages, accept only a strictly decreasing cursor; equal, increasing or malformed cursors terminate pagination instead of repeatedly fetching the same/overlapping page.
 - Preserve stable-ID deduplication, current item ordering, filters, guild isolation and request-generation guards.
 - Add a regression for an increasing cursor; release checklist tracks CI and production rollout separately.
+
+
+### Part 776 — Audit-history pagination cursor validation
+
+- Reuse one positive-safe-integer history cursor normalizer for audit and moderation history.
+- Validate workspace, audit filter/clear, and appended-page cursor metadata; stop pagination for invalid, equal or increasing cursors.
+- Add regressions for malformed initial audit cursors and repeated cursors on appended audit pages.
+- No API/schema/data/RBAC/command/infrastructure changes; release gates remain pending CI and production verification.

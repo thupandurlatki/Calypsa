@@ -7274,3 +7274,11 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Stop pagination when the API returns an equal, increasing, null or malformed cursor; retain the cases already loaded and their stable-ID deduplication.
 - [x] Add a Dashboard regression for an increasing cursor; existing pagination regression is extended to cover a repeated cursor.
 - [x] Preserve case ordering, filters, guild/request-generation isolation, permission checks and the existing API contract. No schema, migration, command, RBAC, audit-event or lifecycle changes.
+
+
+### Part 776 — Audit-history pagination cursor validation
+- [x] Add a shared positive-safe-integer cursor normalizer.
+- [x] Apply validation to workspace audit cursor, audit filter/clear responses and appended audit pages.
+- [x] Stop audit pagination on invalid, equal or increasing cursors; preserve already loaded events and ID deduplication.
+- [x] Reuse the same validator for moderation cursor handling from Part 775.
+- [x] Add regression coverage for invalid initial audit cursors and repeated appended cursors.
