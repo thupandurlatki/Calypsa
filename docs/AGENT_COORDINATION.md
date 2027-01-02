@@ -940,3 +940,10 @@ No data, backups, branches, services or database records deleted.
 - Current main/production source: `01314d68c936968286518419cccf7a4f0ac0c142`. PR #394, #396 and #398 merged; post-merge CI #53308402844 passed 7/7.
 - Bot deployment `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` SUCCESS; verifiers Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, API `11a0a603-a003-40f8-a250-f3b7312b1a1b`, Dashboard `31076280-a987-49f6-a014-7079613bdc6b` all VERIFIED. PostgreSQL unchanged; environment 4/4 online, zero warnings/failures/pending work.
 - No destructive DB/Discord actions, deletion, paid Railway Agent/model/VM/automation or billing/infrastructure changes.
+
+### 2027-01-02 — Part 787 Dashboard safe Discord role creation (issue #400)
+- Owner: ChatGPT implementation; branch feat/part-787-dashboard-discord-role-create.
+- Scope: one safe default Discord role creation operation from Extended Management. API validates and queues a durable role_action job only; roles.manage is required before DB access.
+- Worker fetches current actor/bot membership and live role list, rechecks RBAC/Discord Manage Roles, serializes same-guild role creation, rejects duplicate case-insensitive names and creates a role with Permissions.none(), no hoist and no mentionability. Metadata-only audit event is recorded.
+- Safety boundary: no role deletion, manual member assignment, role permission bitfields or role position controls in Dashboard. Prefix/slash commands, role panels, temporary grants and persistent-role workflows remain unchanged.
+- Status: implementation and regression coverage in progress; CI/review/production deployment pending. No schema/data reset, deletion, paid AI/VM/automation or billing/infrastructure change.
