@@ -199,6 +199,56 @@ describe("DashboardExtensions guild isolation", () => {
     });
   });
 
+  it("deactivates an active ticket panel and explains when Discord message cleanup fails", async () => {
+    let deactivated = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/ticket-panels/22") && init?.method === "DELETE") {
+        deactivated = true;
+        return jsonResponse({ panel_id: 22, is_active: false, changed: true, message_updated: false });
+      }
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [{
+          id: 22, channel_id: "500", message_id: "600", created_by: "700",
+          is_active: !deactivated, created_at: "2027-01-02T10:00:00Z",
+        }],
+        limit: 25, page: 1, status: "all", has_more: false,
+      });
+      if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels") || url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Ticket panel #22 · Active")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Deactivate panel" }));
+    expect(await screen.findByText(
+      "Ticket panel deactivated. Discord could not update the retained message; its button no longer opens tickets.",
+    )).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/community/ticket-panels/22"),
+      expect.objectContaining({ method: "DELETE" }),
+    );
+    expect(await screen.findByText("Ticket panel #22 · Inactive")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Deactivate panel" })).not.toBeInTheDocument();
+  });
+
   it("shows the empty ticket-panel state when the API returns a valid empty page", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
