@@ -900,3 +900,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Adds POST /api/v1/guilds/{guild_id}/discord-roles guarded by roles.manage before DB access. Strict payload: printable name (1–100 chars), optional #RRGGBB, exact CREATE DISCORD ROLE; API queues one role_action job and never calls Discord.
 - Dashboard adds a safe role creation form and capability flag. Worker re-fetches actor/bot/current roles, rechecks RBAC and Discord Manage Roles, rejects duplicate case-insensitive names, serializes creation within the guild worker and creates only a no-permissions/non-hoisted/non-mentionable role. Records discord_role_created audit metadata.
 - Role deletion and manual member-role assignment remain bot-side; no role permissions or position can be set from the Dashboard. Tests/docs added; CI/review/deployment pending. No schema/data reset, deletion, paid agent/model/VM/automation or billing/infrastructure change.
+
+
+## Part 788 in progress — Dashboard single-member Discord role assignment and revocation (2027-01-02)
+- Issue #402; branch feat/part-788-dashboard-member-role-management.
+- API POST /api/v1/guilds/{guild_id}/discord-roles/assignments requires roles.manage before DB access, accepts only canonical ASCII target/role snowflakes, assign/revoke action, bounded reason and action-specific typed confirmation, then queues one role_action job with max_attempts=1. API never calls Discord.
+- Dashboard adds a one-member/one-role form with explicit action confirmation and guild-switch stale-response protection.
+- Worker re-fetches actor/target/bot/roles, rechecks RBAC, Discord Manage Roles and actor/bot role hierarchy, rejects owner/bot targets and default/managed/out-of-hierarchy roles, serializes per-guild role operations and revalidates under lock. Actual changes create metadata-only audit events; already-satisfied state is a no-op; uncertain outcomes remain delivery_unknown.
+- API/worker/UI tests and API/feature-map docs added. CI/review/merge/production verification pending. No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
