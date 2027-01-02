@@ -143,6 +143,11 @@ export default function DashboardOperations({
   const [discordRoleName, setDiscordRoleName] = useState("");
   const [discordRoleColor, setDiscordRoleColor] = useState("#5865F2");
   const [discordRoleConfirmation, setDiscordRoleConfirmation] = useState("");
+  const [discordRoleAssignmentTarget, setDiscordRoleAssignmentTarget] = useState("");
+  const [discordRoleAssignmentRole, setDiscordRoleAssignmentRole] = useState("");
+  const [discordRoleAssignmentAction, setDiscordRoleAssignmentAction] = useState<"assign" | "revoke">("assign");
+  const [discordRoleAssignmentReason, setDiscordRoleAssignmentReason] = useState("");
+  const [discordRoleAssignmentConfirmation, setDiscordRoleAssignmentConfirmation] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [restoreAuthorization, setRestoreAuthorization] = useState<RestoreAuthorization | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
@@ -230,6 +235,11 @@ export default function DashboardOperations({
     setDiscordRoleName("");
     setDiscordRoleColor("#5865F2");
     setDiscordRoleConfirmation("");
+    setDiscordRoleAssignmentTarget("");
+    setDiscordRoleAssignmentRole("");
+    setDiscordRoleAssignmentAction("assign");
+    setDiscordRoleAssignmentReason("");
+    setDiscordRoleAssignmentConfirmation("");
     setPreview(null);
     setRestoreAuthorization(null);
     setRestorePhrase("");
@@ -419,6 +429,64 @@ export default function DashboardOperations({
     } catch (reason) {
       if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Discord role creation could not be queued.");
+    } finally {
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
+    }
+  }
+
+  async function queueDiscordRoleAssignment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
+    const target = discordRoleAssignmentTarget.trim();
+    const role = discordRoleAssignmentRole.trim();
+    const validSnowflake = (value: string) =>
+      /^[0-9]{1,19}$/.test(value) && BigInt(value || "0") <= 9223372036854775807n;
+    if (!validSnowflake(target) || !validSnowflake(role)) {
+      setError("Enter valid Discord member and role IDs.");
+      return;
+    }
+    const reason = discordRoleAssignmentReason.trim();
+    if (!reason || reason.length > 1000) {
+      setError("Reason must contain 1–1,000 characters.");
+      return;
+    }
+    const phrase = discordRoleAssignmentAction === "assign"
+      ? "ASSIGN DISCORD ROLE" : "REVOKE DISCORD ROLE";
+    if (discordRoleAssignmentConfirmation !== phrase) {
+      setError(`Type ${phrase} to confirm this action.`);
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest<{
+        job_id: number; status: string; action: string;
+        target_user_id: string; role_id: string; queued: boolean;
+      }>(base + "/discord-roles/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target_user_id: target,
+          role_id: role,
+          action: discordRoleAssignmentAction,
+          reason,
+          confirmation: phrase
+        })
+      });
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setNotice(
+        `Discord role ${result.role_id} ${result.action === "assign" ? "assignment" : "revocation"} `
+        + `for member ${result.target_user_id} was queued as job #${result.job_id}. `
+        + "The bot rechecks live membership, RBAC, Discord Manage Roles and role hierarchy before changing one role."
+      );
+      setDiscordRoleAssignmentTarget("");
+      setDiscordRoleAssignmentRole("");
+      setDiscordRoleAssignmentReason("");
+      setDiscordRoleAssignmentConfirmation("");
+      setLoaded(false);
+    } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setError(reason instanceof Error ? reason.message : "Discord role change could not be queued.");
     } finally {
       if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
@@ -817,7 +885,7 @@ export default function DashboardOperations({
               <div className="operations-subheading">
                 <div>
                   <h3>Create a Discord role</h3>
-                  <p>Creates a safe default role only. Permission bitfields, role position, hoist and mentionability are not editable here; role deletion and member assignment remain separate bot-side workflows.</p>
+                  <p>Creates a safe default role only. Permission bitfields, role position, hoist and mentionability are not editable here; role deletion and role permission/position editing remain bot-side workflows.</p>
                 </div>
                 <span className="guild-count">NO PERMISSIONS</span>
               </div>
@@ -840,6 +908,58 @@ export default function DashboardOperations({
                 <button type="submit" className="secondary-button"
                   disabled={busy || !discordRoleName.trim() || discordRoleConfirmation !== "CREATE DISCORD ROLE"}>
                   {busy ? "Queueing…" : "Queue Discord role creation"}
+                </button>
+              </form>
+            </section>
+          )}
+          {canViewDiscordRoleCreate && (
+            <section className="operations-subpanel" aria-label="Discord member role assignment">
+              <div className="operations-subheading">
+                <div>
+                  <h3>Assign or revoke a Discord role</h3>
+                  <p>Queues one member-role change. Calypsa rechecks the operator, target, bot permissions, current role and hierarchy before applying it. Ambiguous Discord outcomes are held for inspection rather than replayed.</p>
+                </div>
+                <span className="guild-count">ONE MEMBER · ONE ROLE</span>
+              </div>
+              <form className="operations-form" onSubmit={event => void queueDiscordRoleAssignment(event)}>
+                <label>
+                  <span>Target Discord member ID</span>
+                  <input inputMode="numeric" maxLength={19} value={discordRoleAssignmentTarget}
+                    onChange={event => setDiscordRoleAssignmentTarget(event.target.value)}
+                    placeholder="Discord user ID" required />
+                </label>
+                <label>
+                  <span>Discord role ID</span>
+                  <input inputMode="numeric" maxLength={19} value={discordRoleAssignmentRole}
+                    onChange={event => setDiscordRoleAssignmentRole(event.target.value)}
+                    placeholder="Discord role ID" required />
+                </label>
+                <label>
+                  <span>Action</span>
+                  <select aria-label="Discord role change action" value={discordRoleAssignmentAction}
+                    onChange={event => {
+                      setDiscordRoleAssignmentAction(event.target.value as typeof discordRoleAssignmentAction);
+                      setDiscordRoleAssignmentConfirmation("");
+                    }}>
+                    <option value="assign">Assign role</option>
+                    <option value="revoke">Revoke role</option>
+                  </select>
+                </label>
+                <label className="operations-wide">
+                  <span>Reason (1–1,000 characters)</span>
+                  <textarea maxLength={1000} rows={2} value={discordRoleAssignmentReason}
+                    onChange={event => setDiscordRoleAssignmentReason(event.target.value)} required />
+                </label>
+                <label className="operations-wide">
+                  <span>Type {discordRoleAssignmentAction === "assign" ? "ASSIGN DISCORD ROLE" : "REVOKE DISCORD ROLE"} to confirm</span>
+                  <input value={discordRoleAssignmentConfirmation} autoComplete="off"
+                    onChange={event => setDiscordRoleAssignmentConfirmation(event.target.value)} required />
+                </label>
+                <button type="submit" className="danger-button"
+                  disabled={busy || !discordRoleAssignmentTarget.trim() || !discordRoleAssignmentRole.trim()
+                    || !discordRoleAssignmentReason.trim()
+                    || discordRoleAssignmentConfirmation !== (discordRoleAssignmentAction === "assign" ? "ASSIGN DISCORD ROLE" : "REVOKE DISCORD ROLE")}>
+                  {busy ? "Queueing…" : "Queue Discord role change"}
                 </button>
               </form>
             </section>
