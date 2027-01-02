@@ -1,6 +1,6 @@
 # Calypsa Shared Agent Memory
 
-Last verified: 2026-12-31
+Last verified: 2027-01-02
 Primary development and Railway production source branch: `main`
 Railway production environment: `production`
 
@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 738. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 777. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -806,3 +806,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Corrected a stale final README paragraph that still claimed the Phase 16 release marker was at Part 776, despite the authoritative top-level status, release checklist and Part 777 production closeout all advancing it through Part 777.
 - Documentation-only reconciliation; no application, Dashboard/API contract, schema/data, secrets, billing or infrastructure changes. Production remains on `main` commit `2d3662577b1a216b7038195af9c4f1c1bdfe7127`.
 - Latest Part 777 production verifiers remain VERIFIED: Bot `97615820-fdfa-4a93-8c1d-edbbaf532621` (0 traceback matches/60s), API `27dda043-12c8-40d5-a0e8-7f66aee44a74` (HTTP 200/database connected, 710 ms), Dashboard `4b6a7862-ee3e-497b-9bc5-40f4109eaafe` (Discord sign-in entry point visible). PostgreSQL unchanged; no deletion or paid agent dispatch.
+
+
+## Part 778 production and legacy-branch audit (2027-01-02)
+- Audited the current GitHub default branch, open PRs/issues, recent commits, legacy feature-branch divergence and Railway production after Part 777. `main` remains the only active development/production source; no open PRs were present and issue #172 remains the sole open project issue.
+- Railway production is healthy on documentation commit `0baa5f22c2ae63b9f1a54d2f62e201fa4b92001b`: Bot `b40f25ed-af52-4a64-9526-7ac975966302`, API `eaf9612d-1c5d-4c0b-857a-b695c6c6fccb`, Dashboard `f5565eb5-f1a5-492d-ab1a-086b91b5a79a`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. All 4/4 services are online with one running replica each, zero warnings/criticals/recent failures and no pending Railway work.
+- New Railway runtime verifiers on the current deployments all VERIFIED: Bot `005f1266-a27a-4bb3-9fb5-68709b3c72ea` (0 traceback matches/60s); API `f4dc1627-d2a7-48e7-8a35-f8ba62c13a7a` (private `/health/ready` HTTP 200, database connected, 746 ms); Dashboard `e1a718e3-122f-43a0-a8e0-e69c81da6e1c` (page title Calypsa Dashboard; Discord sign-in entry visible).
+- Reviewed preserved feature branches without merging or deleting them. Legacy branches are materially behind/diverged from `main`: reaction-role panels (32 ahead/512 behind), complete permission catalog (21/714), dashboard live operations (20/510), guild-list diagnostics (3/727), encrypted B2 backups (14/396), Dashboard DNS/loading (6/726), and Dashboard deployment/voice dependencies (19/740). The main branch already contains the corresponding current implementation/documentation surfaces for reaction-role panels, the 40-key RBAC catalog, Dashboard operations, guild discovery diagnostics, encrypted PostgreSQL B2 backups, Nginx DNS/loading, and runtime voice dependencies. These stale branches are retained as historical references; do not merge their divergent histories or delete them without explicit review.
+- Issue #172 remains blocked: the only Railway Cloud Agent dispatch path is billable and previous attempts hit HTTP 402 agent usage limit. No Cloud Agent, VM, paid model, recurring automation, CLI/API dispatch workaround, billing change or new spend was initiated. GitHub advisory reviews remain supplementary and do not satisfy Railway Agent acceptance criteria.
+- No application code, Dashboard/API contract, database schema/data, secrets, Railway variables/services/volumes or billing configuration changed during this audit. No deletions or destructive operations.
