@@ -782,3 +782,12 @@ No data, backups, branches, services or database records deleted.
 - Part 771 PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs, and Dashboard logs confirmed no duplicate-key warnings.
 - README's Phase 16 release marker intentionally remains at Part 766 because Parts 767–771 still have open production rollout checklist items; the README also documents the merged/CI-verified source status through Part 771. Production remains on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four Railway services remain healthy and PostgreSQL unchanged.
 - Documentation-only change; no application, database, data, secret, infrastructure, billing, deletion or paid-agent changes.
+
+
+## Part 773 — Production rollout complete (2027-01-02)
+- Issue #365 / branch `docs/part-773-production-closeout` records the production closeout for Parts 767–772.
+- Main commit `dd98cb6f1810e0dc0112ebbef4156912662b3322` is deployed on Bot `8b46f279-54bb-4be5-9bdb-f52f7ce7081a`, API `3793b7f9-d541-4b88-b84b-03787fc7cac9`, and Dashboard `0da7a518-8370-4808-b9a5-5adcdd6e216f`; all deployments SUCCESS.
+- Verifiers: Bot `039eff1d-ec67-4834-86ec-7d737f23be40` VERIFIED (0 traceback matches / 60s); API `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` VERIFIED (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard `7053a169-ec58-4cdc-9f82-1524eccaefde` VERIFIED (dashboard title and Discord sign-in entry point visible).
+- PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Environment status: 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- PR CI #53229651708 and post-merge CI #53229891788 passed all 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed / 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality, container builds and Gemini/Nemotron reviews passed.
+- Parts 767–771 are production-released; Part 772 release documentation complete; README Phase 16 marker advances through Part 773. No database/data, secrets/variables, services/volumes, billing or infrastructure changes.
