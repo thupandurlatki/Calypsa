@@ -784,7 +784,10 @@ export default function App() {
         return append ? [...current, ...uniqueCases] : uniqueCases;
       });
       setModerationHasLoaded(true);
-      setModerationCursor(payload.next_cursor);
+      const nextCursor = payload.next_cursor;
+      const cursorIsValid = typeof nextCursor === "number" && Number.isSafeInteger(nextCursor) && nextCursor > 0;
+      const cursorAdvances = !append || (moderationCursor !== null && cursorIsValid && nextCursor < moderationCursor);
+      setModerationCursor(cursorIsValid && cursorAdvances ? nextCursor : null);
     } catch (reason) { if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case history could not be loaded."); }
     finally { if (requestId === selectionRequestId.current) setModerationLoading(false); }
   }
