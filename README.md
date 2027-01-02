@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 773 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 774 implemented.**
 
-Parts 767–771 are merged, CI-verified and now deployed to Railway production on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. Bot, API and Dashboard runtime verifiers all passed; PostgreSQL was left unchanged. The Phase 16 release marker now advances through Part 773 because the production checklist for Parts 767–773 is complete.
+Parts 767–772 are merged and CI-verified; Parts 767–771 are deployed to Railway production. The current production application source is `34f1052af54f1b3778d273c6464e843905dbe939`; the Bot, API and Dashboard deployments are successful and their latest runtime verifiers passed. Part 772's moderation-case pagination deduplication is included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 774 because the production checklist through Part 774 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2788,3 +2788,11 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Dashboard browser verifier passed: page title `Calypsa Dashboard`, `Connect your Discord account`, and `Continue with Discord` were visible.
 - Final Railway status: Bot, API, Dashboard and PostgreSQL all online with one running replica each; zero warnings, critical issues or recent failures; no pending work. PostgreSQL deployment/volume and application data were not changed.
 - Part 772 README/release-marker correction is complete; the Phase 16 marker reflects the latest fully completed release-checklist part.
+
+
+### Part 774 — Production record reconciliation and Part 772 closeout
+
+- Reconciled contradictory historical release notes and removed stale unchecked deployment blockers for Parts 767–773 from the current release checklist and roadmap.
+- Recorded Part 772 moderation-case pagination deduplication from PR #362 (`c4b4e0afe0274a2280b4385904bdd7b972574c10`): deduplicate by stable case ID within each page and across appended pages while preserving order, cursor, filters and guild/request-generation guards. PR CI #3570 and post-merge CI #3571 passed 7/7 jobs; Gemini/Nemotron advisory reviews were checked against implementation and fixture with no actionable findings.
+- Latest production baseline before this documentation-only closeout: application source commit `34f1052af54f1b3778d273c6464e843905dbe939`; Bot `c7c5e0df-d2a7-4048-a997-66f4b41d4f68`, API `ff1700cc-6f78-4485-a823-e4c2f1a0f896`, Dashboard `38408bdc-8e92-4278-bd9d-d26e4da51ddc`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. - Latest production runtime verifiers: Bot `dfa3227f-fb8e-4aa7-a973-24b28ee2f439` VERIFIED (0 traceback matches / 60 seconds); API `8528e81b-b405-46b9-922d-961763082bfd` VERIFIED (private `/health/ready` HTTP 200, `database=connected`, 683 ms); Dashboard `f2984069-0cf8-4cc6-9b02-112dbdcd12aa` VERIFIED (title `Calypsa Dashboard`, Discord sign-in entry point visible).
+- Final health read: 4/4 Railway services online, one replica each, zero warnings/criticals/recent failures and no pending work. No DB/schema/data, secrets/variables, billing, services/volumes or infrastructure changes.
