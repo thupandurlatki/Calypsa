@@ -876,9 +876,11 @@ No data, backups, branches, services or database records deleted.
 - Issue #172 remains open because Railway Cloud Agent dispatch is billable and blocked by the previous HTTP 402 usage limit. Do not bypass via CLI/API or enable paid automation.
 
 
-### 2027-01-02 — Part 780 Dashboard ticket-panel pagination (in progress)
-- Owner: ChatGPT implementation; issue #381; branch `feat/part-780-dashboard-ticket-panel-pagination`.
-- Scope: extend Part 779's read-only ticket-panel inventory with an authenticated, guild-scoped page endpoint and Dashboard Previous/Next plus `all`/`active`/`inactive` filters.
-- The endpoint reuses `CommunityWorkflowService.list_ticket_panels_page`, validates `limit` 1–25 and `page` 1–1000, requires `community.manage` before DB access, and returns only the six panel metadata fields plus page metadata.
-- Preserve existing bot-only publish/deactivate workflows; no transcript exposure, schema changes, destructive operations or paid agent dispatch.
-- Phase 16 README release marker remains Part 779 until PR/post-merge CI and Railway production verification pass.
+### 2027-01-02 — Part 780 Dashboard ticket-panel pagination (completed)
+- Owner: ChatGPT implementation; issue #381 closed by PR #382; branch `feat/part-780-dashboard-ticket-panel-pagination`.
+- Merge commit `0874130b4bad617bfc7953bed5ae221e4f1385af`; PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs each.
+- Extended Part 779's read-only inventory with an authenticated, guild-scoped page endpoint and Dashboard Previous/Next plus `all`/`active`/`inactive` filters. API validates `limit` 1–25 and `page` 1–1000, requires `community.manage` before DB access, and returns only six panel metadata fields plus pagination metadata.
+- Dashboard first page uses authoritative API metadata; stale requests, loading/error/empty/malformed response states are guarded and tested. Existing bot-only publish/deactivate workflows remain unchanged; no transcript exposure, schema changes, destructive operations or paid agent dispatch.
+- Production deployments: Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, Bot `33108e91-1aa6-4716-aa60-3859f1591218`; PostgreSQL unchanged. Runtime verifiers passed: Dashboard `19fbd167-5564-4317-bb18-56ec2ca25221`, API `12120e18-18dd-4f33-b978-7e088351c347`, Bot `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1`. Railway 4/4 online, no warnings/criticals/recent failures, no pending work.
+- Gemini advisory review found no actionable findings. Nemotron review workflow completed but its generated report was incomplete; it is not represented as an independent clean sign-off.
+- README Phase 16 release marker advances through Part 780. No data/schema changes, deletions, secrets, billing or infrastructure changes.
