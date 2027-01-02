@@ -7367,3 +7367,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Runtime verifiers passed: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 traceback matches/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (`/health/ready` HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (public server-management page and Discord sign-in action visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - [x] README release marker, release checklist, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/service/resource deletion, schema migration or data reset; no paid agent/model/VM/automation dispatch, billing or unrelated infrastructure change.
+
+### Part 784 — Dashboard ticket settings hydration (implementation submitted; CI/release pending)
+- [x] Include the selected guild's existing ticket category, staff role, transcript destination and safe update metadata in the existing `community.manage`-protected `/community` response.
+- [x] Return only string IDs/nulls and update metadata; do not expose ticket or transcript content. No new endpoint or schema migration.
+- [x] Hydrate the Dashboard ticket-settings form from the selected guild response during load/refresh/server switch, so saving an edit preserves the other persisted fields.
+- [x] Add API permission/guild-scope/metadata and Dashboard hydration/save-preservation regressions.
+- [x] Update Dashboard API and feature-map documentation.
+- [ ] Complete PR CI and advisory review; resolve actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [ ] No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
