@@ -382,7 +382,7 @@ export default function App() {
       setAuditTo("");
       setSecurityDraft(workspace.can_manage_settings ? workspace.security ?? null : null);
       setAutomodDraft(workspace.can_manage_automod ? workspace.automod ?? null : null);
-      setAuditEvents(workspace.can_view_audit ? workspace.audit?.events ?? [] : []);
+      setAuditEvents(workspace.can_view_audit && Array.isArray(workspace.audit?.events) ? workspace.audit.events : []);
       setAuditCursor(workspace.can_view_audit ? normalizeHistoryCursor(workspace.audit?.next_cursor) : null);
     } catch (reason) {
       if (requestId === selectionRequestId.current) {
@@ -748,7 +748,7 @@ export default function App() {
       if (!response.ok) throw new Error("Audit filters could not be applied.");
       const payload = (await response.json()) as { events: DashboardAuditEvent[]; next_cursor: number | null };
       if (requestId !== selectionRequestId.current) return;
-      setAuditEvents(payload.events);
+      setAuditEvents(Array.isArray(payload.events) ? payload.events : []);
       setAuditCursor(normalizeHistoryCursor(payload.next_cursor));
       const appliedFilters = new URLSearchParams(query);
       appliedFilters.delete("limit");
