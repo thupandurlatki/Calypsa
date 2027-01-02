@@ -134,7 +134,7 @@ export default function DashboardOperations({
   const [caseNotesLoadedFor, setCaseNotesLoadedFor] = useState<number | null>(null);
   const [caseNoteDraft, setCaseNoteDraft] = useState("");
   const [moderationTargetId, setModerationTargetId] = useState("");
-  const [moderationAction, setModerationAction] = useState<"warn" | "timeout" | "kick" | "ban" | "softban">("warn");
+  const [moderationAction, setModerationAction] = useState<"warn" | "timeout" | "kick" | "ban" | "softban">(() => canModerateWarn ? "warn" : canModerateTimeout ? "timeout" : canModerateKick ? "kick" : canModerateBan ? "ban" : "softban");
   const [moderationReason, setModerationReason] = useState("");
   const [moderationDuration, setModerationDuration] = useState("3600");
   const [moderationConfirmation, setModerationConfirmation] = useState("");
@@ -217,7 +217,7 @@ export default function DashboardOperations({
     setCaseNotesLoadedFor(null);
     setCaseNoteDraft("");
     setModerationTargetId("");
-    setModerationAction("warn");
+    setModerationAction(canModerateWarn ? "warn" : canModerateTimeout ? "timeout" : canModerateKick ? "kick" : canModerateBan ? "ban" : "softban");
     setModerationReason("");
     setModerationDuration("3600");
     setModerationConfirmation("");
