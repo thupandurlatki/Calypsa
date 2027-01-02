@@ -2110,6 +2110,8 @@ Use this checklist for every production release. CI success and production appro
 - [x] Validate moderation cursor metadata on the clear-filter response using the shared history cursor normalizer.
 - [x] Treat malformed/non-array moderation `cases` and audit `events` response collections as empty lists rather than crashing Dashboard rendering.
 - [x] Add regressions for negative, fractional, unsafe-integer and string cursors, plus malformed case collections.
-- [ ] PR CI and post-merge CI pass all 7 jobs.
-- [ ] Merge to main, deploy Bot/API/Dashboard, and verify API readiness, Dashboard sign-in and Bot traceback-free runtime.
-- [ ] Update README production marker through Part 777 after all release gates pass.
+- [x] PR CI #53239926996 and post-merge CI #53240198118 passed all 7 jobs. Python 3.11–3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard 147 tests/build, security-quality and container builds passed.
+- [x] PR #374 merged as `75139090292e409e2eb510de82ee69d81c9d798d`; deployed to Railway Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da`.
+- [x] Runtime verifiers passed: API private `/health/ready` HTTP 200 with database connected (751 ms); Dashboard `Calypsa Dashboard` with `Connect your Discord account` and `Continue with Discord`; Bot zero traceback matches over 60 seconds.
+- [x] Final Railway status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. PostgreSQL unchanged.
+- [x] README Phase 16 production marker advanced through Part 777.
