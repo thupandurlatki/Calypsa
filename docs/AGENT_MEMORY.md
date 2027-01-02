@@ -787,7 +787,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 ## Part 777 implementation handoff (2027-01-02)
 - Issue #374 / PR #374 / branch `fix/part-777-moderation-clear-cursor`.
 - Found a missed moderation cursor ingress in `dashboard/src/App.tsx::clearModerationFilters()`: unlike `loadModerationCases()`, it assigned `payload.next_cursor` directly. This allowed negative, fractional, unsafe-integer or string cursor values to bypass Part 775/776's shared validation and later be sent as `before_id`.
-- The clear-filter path now uses `normalizeHistoryCursor(payload.next_cursor)` and normalizes `payload.cases` with `Array.isArray` before state update.
+- The clear-filter path now uses `normalizeHistoryCursor(payload.next_cursor)` and normalizes `payload.cases` with `Array.isArray`. Audit workspace, filter and clear-filter ingress points also normalize `events` collections before state update.
 - Added parameterized invalid-cursor regressions and malformed-cases regression. First CI attempt exposed test setup racing the guild workspace load; tests were corrected to wait for the moderation-history empty state before clicking Clear filters. Re-run CI on updated head.
 - Part 775 verification issue #370 remained open despite its PR/CI/production evidence already being complete; Part 777 documentation closeout will reconcile and close it after the final production release.
 - No schema/data/migration, deletion, secrets/variables, billing or infrastructure changes; no paid agent/model/VM/automation dispatch.
