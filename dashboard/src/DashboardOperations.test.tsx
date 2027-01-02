@@ -615,4 +615,57 @@ describe("DashboardOperations", () => {
     );
   });
 
+
+  it("queues one confirmed Discord member-role assignment through the bot worker", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
+      job_id: 91, status: "queued", action: "assign",
+      target_user_id: "123456789012345678",
+      role_id: "234567890123456789", queued: true
+    }, 202));
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations
+      {...defaultProps}
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canManageDiscordRoles
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Target Discord member ID"), {
+      target: { value: "123456789012345678" }
+    });
+    fireEvent.change(screen.getByLabelText("Discord role ID"), {
+      target: { value: "234567890123456789" }
+    });
+    fireEvent.change(screen.getByLabelText("Discord role change action"), {
+      target: { value: "assign" }
+    });
+    fireEvent.change(screen.getByLabelText("Reason (1–1,000 characters)"), {
+      target: { value: "Promoted to community helper" }
+    });
+    fireEvent.change(screen.getByLabelText("Type ASSIGN DISCORD ROLE to confirm"), {
+      target: { value: "ASSIGN DISCORD ROLE" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Queue Discord role change" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/discord-roles/assignments",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          target_user_id: "123456789012345678",
+          role_id: "234567890123456789",
+          action: "assign",
+          reason: "Promoted to community helper",
+          confirmation: "ASSIGN DISCORD ROLE"
+        })
+      })
+    ));
+    expect(await screen.findByText(/queued as job #91/)).toBeInTheDocument();
+  });
+
+
 });

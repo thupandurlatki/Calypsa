@@ -1393,3 +1393,282 @@ async def test_dashboard_discord_role_creation_worker_rechecks_discord_manage_ro
         await worker._execute_role_action(100, {
             "action": "create", "actor_id": 42, "name": "Community Helper", "color": 0,
         }, 93)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("action", "initial_roles", "expected_event"),
+    [
+        ("assign_member", [], "discord_member_role_assigned"),
+        ("revoke_member", ["selected"], "discord_member_role_revoked"),
+    ],
+)
+async def test_dashboard_member_role_worker_revalidates_and_audits_one_role_change(
+    monkeypatch, action, initial_roles, expected_event,
+):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    class FakeRole:
+        def __init__(self, role_id, name, position, *, managed=False, default=False):
+            self.id = role_id
+            self.name = name
+            self.position = position
+            self.managed = managed
+            self.default = default
+
+        def is_default(self):
+            return self.default
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    role = FakeRole(234, "Community Helper", 10)
+    everyone = FakeRole(100, "@everyone", 0, default=True)
+    actor = SimpleNamespace(
+        id=42, guild_permissions=SimpleNamespace(manage_roles=True),
+        top_role=FakeRole(240, "Moderator", 40),
+    )
+    bot_member = SimpleNamespace(
+        id=999, guild_permissions=SimpleNamespace(manage_roles=True),
+        top_role=FakeRole(250, "Calypsa", 50),
+    )
+    target = SimpleNamespace(id=123, roles=[role] if initial_roles else [])
+    calls = []
+    audits = []
+    fetched_members = []
+
+    async def add_roles(selected, *, reason):
+        calls.append(("assign", selected.id, reason))
+        target.roles.append(selected)
+
+    async def remove_roles(selected, *, reason):
+        calls.append(("revoke", selected.id, reason))
+        target.roles.remove(selected)
+
+    target.add_roles = add_roles
+    target.remove_roles = remove_roles
+
+    class Guild:
+        owner_id = 900
+
+        async def fetch_member(self, user_id):
+            fetched_members.append(user_id)
+            return {42: actor, 123: target, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return [everyone, role]
+
+    guild = Guild()
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, guild_id):
+            assert guild_id == 100
+            return guild
+
+    class Session:
+        def add(self, row):
+            audits.append(row)
+
+        async def commit(self):
+            return None
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def allowed(self, subject, permission):
+        assert subject.guild_id == 100 and subject.user_id == 42
+        assert permission == "roles.manage"
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    result = await worker._execute_role_action(100, {
+        "action": action,
+        "actor_id": 42,
+        "target_user_id": 123,
+        "role_id": 234,
+        "reason": "Staff-approved access change",
+    }, 95)
+
+    assert result == 123
+    assert fetched_members == [42, 123, 999, 42, 123, 999]
+    assert len(calls) == 1
+    assert calls[0][0:2] == (
+        "assign" if action == "assign_member" else "revoke", 234,
+    )
+    assert len(audits) == 1
+    assert audits[0].event_type == expected_event
+    assert audits[0].guild_id == 100
+    assert audits[0].actor_id == 42
+    assert audits[0].target_id == 123
+    assert audits[0].resource_id == 234
+    assert audits[0].details == {
+        "job_id": 95,
+        "role_name": "Community Helper",
+        "action": "assign" if action == "assign_member" else "revoke",
+    }
+
+
+@pytest.mark.asyncio
+async def test_dashboard_member_role_worker_rejects_hierarchy_and_managed_roles(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    class FakeRole:
+        def __init__(self, role_id, position, *, managed=False):
+            self.id = role_id
+            self.position = position
+            self.managed = managed
+            self.name = "Protected role"
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return self.position >= other.position
+
+    selected = FakeRole(234, 45)
+    actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=True), top_role=FakeRole(240, 40))
+    bot_member = SimpleNamespace(id=999, guild_permissions=SimpleNamespace(manage_roles=True), top_role=FakeRole(250, 50))
+    target = SimpleNamespace(id=123, roles=[])
+
+    class Guild:
+        owner_id = 900
+
+        async def fetch_member(self, user_id):
+            return {42: actor, 123: target, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return [selected]
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, _guild_id):
+            return Guild()
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def allowed(self, _subject, _permission):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    with pytest.raises(SchedulerError, match="at or above your highest role"):
+        await worker._execute_role_action(100, {
+            "action": "assign_member", "actor_id": 42,
+            "target_user_id": 123, "role_id": 234, "reason": "Test",
+        }, 96)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_member_role_worker_does_not_repeat_existing_assignment(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.rbac import RBACService
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    class FakeRole:
+        id = 234
+        name = "Community Helper"
+        managed = False
+
+        def is_default(self):
+            return False
+
+        def __ge__(self, other):
+            return 10 >= other.position
+
+    role = FakeRole()
+    actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=True), top_role=SimpleNamespace(position=40))
+    bot_member = SimpleNamespace(id=999, guild_permissions=SimpleNamespace(manage_roles=True), top_role=SimpleNamespace(position=50))
+    target = SimpleNamespace(id=123, roles=[role])
+
+    async def unexpected(*_args, **_kwargs):
+        raise AssertionError("an already-present role must not be added again")
+
+    target.add_roles = unexpected
+    target.remove_roles = unexpected
+
+    class Guild:
+        owner_id = 900
+
+        async def fetch_member(self, user_id):
+            return {42: actor, 123: target, 999: bot_member}[user_id]
+
+        async def fetch_roles(self):
+            return [role]
+
+    class Bot:
+        user = SimpleNamespace(id=999)
+
+        def get_guild(self, _guild_id):
+            return Guild()
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def allowed(self, _subject, _permission):
+        return SimpleNamespace(allowed=True)
+
+    monkeypatch.setattr(RBACService, "check", allowed)
+    worker = ScheduledJobWorker(Bot(), Database())
+    result = await worker._execute_role_action(100, {
+        "action": "assign_member", "actor_id": 42,
+        "target_user_id": 123, "role_id": 234, "reason": "Idempotent request",
+    }, 97)
+    assert result == 123
+
+
+@pytest.mark.asyncio
+async def test_dashboard_member_role_worker_rejects_control_characters_before_discord_access():
+    from types import SimpleNamespace
+
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    worker = ScheduledJobWorker(SimpleNamespace(), object())
+    with pytest.raises(SchedulerError, match="payload is invalid"):
+        await worker._execute_role_action(100, {
+            "action": "assign_member",
+            "actor_id": 42,
+            "target_user_id": 123,
+            "role_id": 234,
+            "reason": "Bad\nreason",
+        }, 98)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_worker_rejects_control_characters_before_discord_access():
+    from types import SimpleNamespace
+
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    worker = ScheduledJobWorker(SimpleNamespace(), object())
+    with pytest.raises(SchedulerError, match="payload is invalid"):
+        await worker._execute_moderation_action(100, {
+            "actor_id": 42,
+            "target_user_id": 123,
+            "action": "warn",
+            "reason": "Bad\nreason",
+            "duration_seconds": None,
+        }, 99)

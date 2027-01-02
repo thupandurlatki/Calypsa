@@ -84,6 +84,14 @@ class DashboardDiscordRoleCreatePayload(_StrictPayload):
     confirmation: StrictStr
 
 
+class DashboardDiscordRoleAssignmentPayload(_StrictPayload):
+    target_user_id: StrictStr
+    role_id: StrictStr
+    action: StrictStr
+    reason: StrictStr
+    confirmation: StrictStr
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if isinstance(value, datetime) else None
 
@@ -605,6 +613,74 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
 
 
     @app.post(
+        "/api/v1/guilds/{guild_id}/discord-roles/assignments",
+        status_code=202,
+        tags=["dashboard"],
+    )
+    async def queue_dashboard_discord_role_assignment(
+        guild_id: int, payload: DashboardDiscordRoleAssignmentPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("roles.manage",),
+        )
+        if not permissions.get("roles.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: roles.manage.")
+        if payload.action not in {"assign", "revoke"}:
+            raise HTTPException(status_code=422, detail="Action must be assign or revoke.")
+        def parse_snowflake(value: str, label: str) -> int:
+            if (
+                not value.isascii() or not value.isdecimal() or len(value) > 19
+                or not 1 <= int(value) <= 9_223_372_036_854_775_807
+                or value != str(int(value))
+            ):
+                raise HTTPException(status_code=422, detail=f"Enter a valid Discord {label} ID.")
+            return int(value)
+        target_user_id = parse_snowflake(payload.target_user_id, "member")
+        role_id = parse_snowflake(payload.role_id, "role")
+        if target_user_id == actor_id:
+            raise HTTPException(status_code=422, detail="You cannot change your own Discord roles from this form.")
+        reason = payload.reason.strip()
+        if not reason or len(reason) > 1000 or any(
+            ord(character) < 32 or ord(character) == 127 for character in reason
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Reason must contain 1–1,000 printable characters.",
+            )
+        expected_confirmation = "ASSIGN DISCORD ROLE" if payload.action == "assign" else "REVOKE DISCORD ROLE"
+        if payload.confirmation != expected_confirmation:
+            raise HTTPException(status_code=422, detail=f"Type {expected_confirmation} to confirm this action.")
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    job = await SchedulerService(session).enqueue(
+                        guild_id=guild_id,
+                        job_type="role_action",
+                        payload={
+                            "action": f"{payload.action}_member",
+                            "actor_id": actor_id,
+                            "target_user_id": target_user_id,
+                            "role_id": role_id,
+                            "reason": reason,
+                        },
+                        run_at=datetime.now(UTC),
+                        created_by=actor_id,
+                        max_attempts=1,
+                    )
+            return {
+                "job_id": int(job.id),
+                "status": str(job.status),
+                "action": payload.action,
+                "target_user_id": str(target_user_id),
+                "role_id": str(role_id),
+                "queued": True,
+            }
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Discord role assignment could not be queued.") from None
+
+    @app.post(
         "/api/v1/guilds/{guild_id}/discord-roles",
         status_code=202,
         tags=["dashboard"],
@@ -694,8 +770,13 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         if target_user_id == actor_id:
             raise HTTPException(status_code=422, detail="You cannot moderate yourself.")
         reason = payload.reason.strip()
-        if not reason or len(reason) > 1000:
-            raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
+        if not reason or len(reason) > 1000 or any(
+            ord(character) < 32 or ord(character) == 127 for character in reason
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Reason must contain 1–1,000 printable characters.",
+            )
         if payload.confirmation != "EXECUTE MODERATION":
             raise HTTPException(status_code=422, detail="Type EXECUTE MODERATION to confirm this action.")
         duration_seconds = payload.duration_seconds

@@ -91,7 +91,7 @@ class ScheduledJobWorker:
         }
         self._stopping = asyncio.Event()
         self._last_retention_cleanup = 0.0
-        self._discord_role_create_locks: dict[int, asyncio.Lock] = {}
+        self._discord_role_action_locks: dict[int, asyncio.Lock] = {}
 
     def register(self, job_type: str, handler: JobHandler) -> None:
         """Register a trusted handler at startup; never from job payload data."""
@@ -180,6 +180,7 @@ class ScheduledJobWorker:
             or type(target_id) is not int or target_id <= 0
             or not isinstance(action, str) or action not in {"warn", "timeout", "kick", "ban", "softban"}
             or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000
+            or any(ord(character) < 32 or ord(character) == 127 for character in reason)
             or (duration_seconds is not None and (type(duration_seconds) is not int or not 1 <= duration_seconds <= 2_419_200))
             or (action == "timeout") != (duration_seconds is not None)
         ):
@@ -326,6 +327,126 @@ class ScheduledJobWorker:
             raise ChannelManagementError("Lockdown partially completed; one or more channels need inspection.")
         return guild_id
 
+    async def _execute_discord_member_role_change(
+        self, guild_id: int, payload: dict[str, object], job_id: int,
+    ) -> int:
+        actor_id = payload.get("actor_id")
+        target_user_id = payload.get("target_user_id")
+        role_id = payload.get("role_id")
+        action = payload.get("action")
+        reason = payload.get("reason")
+        if (
+            type(actor_id) is not int or actor_id <= 0
+            or type(target_user_id) is not int or target_user_id <= 0
+            or type(role_id) is not int or role_id <= 0
+            or action not in {"assign_member", "revoke_member"}
+            or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000
+            or any(ord(character) < 32 or ord(character) == 127 for character in reason)
+            or actor_id == target_user_id
+        ):
+            raise SchedulerError("Dashboard Discord member-role payload is invalid.")
+        guild = self.bot.get_guild(guild_id)
+        bot_user = self.bot.user
+        if guild is None or bot_user is None:
+            raise SchedulerError("The target server or Calypsa identity is unavailable.")
+        if target_user_id == guild.owner_id or target_user_id == bot_user.id:
+            raise SchedulerError("Discord roles cannot be changed for the server owner or Calypsa bot.")
+        try:
+            actor = await guild.fetch_member(actor_id)
+            target = await guild.fetch_member(target_user_id)
+            bot_member = await guild.fetch_member(bot_user.id)
+            current_roles = await guild.fetch_roles()
+        except discord.NotFound:
+            raise SchedulerError("The operator, target member or Calypsa is no longer in this server.") from None
+        except discord.HTTPException:
+            raise SchedulerError("Calypsa could not verify current member and role state.") from None
+        role = next((item for item in current_roles if item.id == role_id), None)
+        if role is None:
+            raise SchedulerError("The selected Discord role no longer exists in this server.")
+        if role.is_default() or role.managed:
+            raise SchedulerError("The @everyone and integration-managed roles cannot be changed.")
+        subject = Subject(
+            guild_id=guild_id, user_id=actor_id,
+            is_guild_owner=(actor_id == guild.owner_id),
+        )
+        async with self.database.session() as session:
+            allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+        if not allowed:
+            raise SchedulerError("Actor no longer has Calypsa permission: roles.manage.")
+        if not actor.guild_permissions.manage_roles:
+            raise SchedulerError("The dashboard operator needs Discord Manage Roles permission.")
+        if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
+            raise SchedulerError("Calypsa needs Discord Manage Roles permission and a manageable role position.")
+        if role >= bot_member.top_role:
+            raise SchedulerError("Calypsa cannot manage a role at or above its highest role.")
+        if actor_id != guild.owner_id and role >= actor.top_role:
+            raise SchedulerError("The selected role is at or above your highest role.")
+        already_assigned = role in target.roles
+        if action == "assign_member" and already_assigned:
+            return target_user_id
+        if action == "revoke_member" and not already_assigned:
+            return target_user_id
+
+        lock = self._discord_role_action_locks.setdefault(guild_id, asyncio.Lock())
+        try:
+            async with lock:
+                try:
+                    actor = await guild.fetch_member(actor_id)
+                    target = await guild.fetch_member(target_user_id)
+                    bot_member = await guild.fetch_member(bot_user.id)
+                    current_roles = await guild.fetch_roles()
+                except discord.NotFound:
+                    raise SchedulerError("The operator, target member or Calypsa is no longer available.") from None
+                except discord.HTTPException:
+                    raise SchedulerError("Calypsa could not refresh current member and role state.") from None
+                async with self.database.session() as session:
+                    allowed = (await RBACService(session).check(subject, "roles.manage")).allowed
+                if not allowed or not actor.guild_permissions.manage_roles:
+                    raise SchedulerError("The operator no longer has Calypsa roles.manage and Discord Manage Roles.")
+                if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
+                    raise SchedulerError("Calypsa no longer has Discord Manage Roles permission.")
+                role = next((item for item in current_roles if item.id == role_id), None)
+                if (
+                    role is None or role.is_default() or role.managed
+                    or role >= bot_member.top_role
+                    or (actor_id != guild.owner_id and role >= actor.top_role)
+                ):
+                    raise SchedulerError("The selected role is no longer safely manageable by the operator and Calypsa.")
+                if (role in target.roles) == (action == "assign_member"):
+                    return target_user_id
+                audit_event = (
+                    "discord_member_role_assigned"
+                    if action == "assign_member" else "discord_member_role_revoked"
+                )
+                if action == "assign_member":
+                    await target.add_roles(
+                        role, reason=f"Dashboard role assignment by {actor} ({actor_id}): {reason.strip()}",
+                    )
+                else:
+                    await target.remove_roles(
+                        role, reason=f"Dashboard role revocation by {actor} ({actor_id}): {reason.strip()}",
+                    )
+                async with self.database.session() as session:
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type=audit_event,
+                        actor_id=actor_id,
+                        target_id=target_user_id,
+                        resource_type="discord_role",
+                        resource_id=role_id,
+                        details={
+                            "job_id": job_id,
+                            "role_name": role.name,
+                            "action": "assign" if action == "assign_member" else "revoke",
+                        },
+                    ))
+                    await session.commit()
+                return target_user_id
+        finally:
+            # Keep the guild lock registered: queued waiters and future actions
+            # must continue sharing the same lock object.
+            self._discord_role_action_locks[guild_id] = lock
+
     async def _execute_discord_role_create(
         self, guild_id: int, payload: dict[str, object], job_id: int,
     ) -> int:
@@ -366,43 +487,50 @@ class ScheduledJobWorker:
             raise SchedulerError("The dashboard operator needs Discord Manage Roles permission.")
         if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
             raise SchedulerError("Calypsa needs Discord Manage Roles permission and a manageable role position.")
-        lock = self._discord_role_create_locks.setdefault(guild_id, asyncio.Lock())
-        async with lock:
-            try:
-                current_roles = await guild.fetch_roles()
-            except discord.HTTPException:
-                raise SchedulerError("Calypsa could not inspect the current Discord role list.") from None
-            if any(role.name.casefold() == name.casefold() for role in current_roles):
-                raise SchedulerError("A Discord role with this name already exists.")
-            created = await guild.create_role(
-                name=name,
-                permissions=discord.Permissions.none(),
-                colour=discord.Colour(color),
-                hoist=False,
-                mentionable=False,
-                reason=f"Dashboard Discord role creation by {actor} ({actor_id})",
-            )
-            async with self.database.session() as session:
-                session.add(AuditLogEntry(
-                    guild_id=guild_id,
-                    event_type="discord_role_created",
-                    actor_id=actor_id,
-                    target_id=int(created.id),
-                    details={
-                        "job_id": job_id,
-                        "role_name": created.name,
-                        "color": int(created.colour.value),
-                        "permissions": 0,
-                        "hoist": False,
-                        "mentionable": False,
-                    },
-                ))
-                await session.commit()
-            return int(created.id)
+        lock = self._discord_role_action_locks.setdefault(guild_id, asyncio.Lock())
+        try:
+            async with lock:
+                try:
+                    current_roles = await guild.fetch_roles()
+                except discord.HTTPException:
+                    raise SchedulerError("Calypsa could not inspect the current Discord role list.") from None
+                if any(role.name.casefold() == name.casefold() for role in current_roles):
+                    raise SchedulerError("A Discord role with this name already exists.")
+                created = await guild.create_role(
+                    name=name,
+                    permissions=discord.Permissions.none(),
+                    colour=discord.Colour(color),
+                    hoist=False,
+                    mentionable=False,
+                    reason=f"Dashboard Discord role creation by {actor} ({actor_id})",
+                )
+                async with self.database.session() as session:
+                    session.add(AuditLogEntry(
+                        guild_id=guild_id,
+                        event_type="discord_role_created",
+                        actor_id=actor_id,
+                        target_id=int(created.id),
+                        details={
+                            "job_id": job_id,
+                            "role_name": created.name,
+                            "color": int(created.colour.value),
+                            "permissions": 0,
+                            "hoist": False,
+                            "mentionable": False,
+                        },
+                    ))
+                    await session.commit()
+                return int(created.id)
+        finally:
+            # Keep the guild lock registered so queued waiters and future role
+            # actions continue sharing one lock object across create/assign/revoke.
+            self._discord_role_action_locks[guild_id] = lock
 
     async def _execute_role_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
         if payload.get("action") == "create":
             return await self._execute_discord_role_create(guild_id, payload, job_id)
+        if payload.get("action") in {"assign_member", "revoke_member"}:
+            return await self._execute_discord_member_role_change(guild_id, payload, job_id)
         if payload.get("action") != "temporary_grant":
             raise SchedulerError("Unsupported dashboard role action.")
         actor_id, user_id, role_id, duration_seconds = (

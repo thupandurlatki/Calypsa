@@ -2229,14 +2229,30 @@ Use this checklist for every production release. CI success and production appro
 - Merged PR #398 at `01314d68c936968286518419cccf7a4f0ac0c142`; post-merge CI #53308402844 passed 7/7 jobs; Gemini review had no actionable findings.
 - Railway Bot/API/Dashboard deployment IDs: `893ffc5c-180f-4d12-87ee-5503d5c42a49`, `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, `898142c1-426f-43e1-ae2c-cb01f6a7bed7`. Verifiers: `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, `11a0a603-a003-40f8-a250-f3b7312b1a1b`, `31076280-a987-49f6-a014-7079613bdc6b`; all VERIFIED. PostgreSQL unchanged; environment 4/4 online, no warnings/failures/pending work.
 
-## Part 787 — Safe Discord role creation from Extended Management (release pending)
+## Part 787 — Safe Discord role creation from Extended Management (merged and deployed; Dashboard visual check pending)
 - [x] API checks roles.manage before DB queue access and validates the strict name/color/confirmation payload.
 - [x] API only queues one durable role_action job with max_attempts=1; it does not call Discord.
 - [x] Worker re-fetches current operator/bot/roles, rechecks RBAC and Discord Manage Roles, rejects duplicate names and creates only a role with no permissions, no hoist and no mentionability.
 - [x] Add metadata-only role-created audit event and API/UI/worker regression coverage.
-- [x] Update API docs and Dashboard feature map.
-- [ ] PR CI and advisory review pass.
+- [x] PR #401 CI passed all 7 jobs; Gemini read-only review found no actionable findings.
+- [x] Bot verifier: 0 traceback matches over 60 seconds. API verifier: private /health/ready returned HTTP 200, database connected.
+- [ ] Dashboard browser verifier was UNDECIDABLE because the private Railway host refused the connection; service status is Online. Public visual check remains pending; do not retry the unresolved verifier.
+- [x] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [x] Update README marker, roadmap, issue state and agent handoff.
+- [x] No role deletion, schema migration/data reset, paid AI/VM/automation or billing/infrastructure change.
+
+
+## Part 788 — Dashboard single-member Discord role assignment and revocation (release pending)
+- [x] Require roles.manage before opening the queueing database session.
+- [x] Validate canonical ASCII member/role snowflakes, one action, reason and exact action-specific confirmation.
+- [x] API queues only one role_action job with max_attempts=1; no direct Discord side effects.
+- [x] Worker re-fetches actor/target/bot/roles and rechecks RBAC, Discord Manage Roles, role hierarchy and guild/member constraints.
+- [x] Serialize same-guild role operations; revalidate state under lock; treat already-satisfied state as a no-op.
+- [x] Add metadata-only audit events for actual assignment/revocation; uncertain external effects remain delivery_unknown and are not retried.
+- [x] Dashboard exposes only single-member, single-role assignment/revocation with typed confirmation.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container CI pass.
+- [ ] Independent read-only review has no actionable findings.
 - [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
-- [ ] Bot/API/Dashboard Railway verifiers pass.
-- [ ] Update README marker, roadmap, issue state and agent handoff.
-- [x] No role deletion, member assignment, schema migration/data reset, paid AI/VM/automation or billing/infrastructure change.
+- [ ] Bot/API/Dashboard verifiers pass, including a public Dashboard browser check.
+- [ ] Update README, roadmap, issue state and agent handoff.
+- [x] No role deletion, role permission/position mutation, bulk target, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.

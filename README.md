@@ -6,7 +6,7 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 **Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 786 implemented.**
 
-Parts 767–786 are merged, CI-verified and deployed to Railway production. The current production application source is `01314d68c936968286518419cccf7a4f0ac0c142`; Bot deployment `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4` and Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` are successful and runtime-verified. Parts 784–785 fix Dashboard ticket-settings hydration and expose aggregate ticket/panel operations counts; Part 783 adds paginated ticket inventory/history; Part 786 adds a confirmed, action-specific, single-member moderation queue through the existing durable bot worker. Bot, API and Dashboard verifiers passed (0 traceback matches over 60s; API readiness HTTP 200/database connected; Dashboard public sign-in entry point visible). Post-merge CI run `53308402844` passed all 7 jobs. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. No schema migration, data reset or resource deletion was performed.
+Parts 767–787 are merged, CI-verified and deployed to Railway production. The current production application source is `08eec335dd766d87829dd98f13b7392a1fb16f68`; Bot deployment `bf25efcc-4ab1-4c80-a3e3-3f93029161e1`, API `fd08d952-51c9-4c3d-a09e-53c8b7ee6097` and Dashboard `8183204e-2db0-4607-bba4-1f6929933b92` are successful. Parts 784–785 fix Dashboard ticket-settings hydration and expose aggregate ticket/panel operations counts; Part 783 adds paginated ticket inventory/history; Part 786 adds a confirmed, action-specific, single-member moderation queue; Part 787 adds safe default Discord role creation. Part 787's Bot verifier passed with 0 traceback matches over 60s and API readiness returned HTTP 200/database connected. The Dashboard service is Online, but its private-host browser verifier was UNDECIDABLE (connection refused); user-visible browser verification remains pending and is not claimed as passed. Post-merge CI run `53310836482` passed all 7 jobs. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. No schema migration, data reset or resource deletion was performed.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2897,9 +2897,17 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - The bot worker revalidates operator/target membership, Calypsa RBAC, Discord permissions, role hierarchy and moderation exemptions at execution; existing audit/case and ambiguous-outcome protections remain in force.
 - Prefix/slash moderation commands remain unchanged. PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR and post-merge CI passed 7/7, Gemini review found no actionable findings, and Bot/API/Dashboard deployments all passed Railway runtime verifiers.
 
-### Part 787 — Safe Discord role creation from Extended Management (implementation in progress)
+### Part 787 — Safe Discord role creation from Extended Management (merged and deployed)
 
 - Adds a roles.manage-protected API to queue a single durable role_action job; the API never calls Discord.
 - Dashboard accepts only a role name, optional #RRGGBB colour and exact CREATE DISCORD ROLE confirmation. The worker re-fetches the operator/bot/current role list, rechecks RBAC and Discord Manage Roles, rejects duplicate names and creates a role with no permissions, no hoist and mentionability disabled.
-- Records a metadata-only discord_role_created audit event. No role deletion, manual member assignment, elevated permission bitfields or role positioning is exposed; existing prefix/slash and role-panel workflows remain unchanged.
-- CI, advisory review, merge and Railway production verification pending. No schema migration, data reset, deletion or paid agent/billing/infrastructure change.
+- Records a metadata-only discord_role_created audit event. No role deletion, elevated permission bitfields or role positioning is exposed; existing prefix/slash and role-panel workflows remain unchanged.
+- PR #401 merged as 08eec335; CI passed all 7 jobs and Gemini review found no actionable findings. Bot verifier passed with 0 traceback matches over 60 seconds; API private /health/ready returned HTTP 200 with database connected. Dashboard private-browser verifier was UNDECIDABLE because the internal host refused the connection; the service is Online, but user-visible browser verification remains pending. No schema migration, data reset, deletion or paid agent/billing/infrastructure change.
+
+
+### Part 788 — Dashboard single-member Discord role assignment and revocation (implementation in progress)
+
+- Adds a roles.manage-protected endpoint that queues exactly one assignment or revocation as an existing durable role_action job; the API never calls Discord.
+- Dashboard accepts one target member ID, one role ID, one action, a bounded reason and exact ASSIGN DISCORD ROLE / REVOKE DISCORD ROLE confirmation.
+- The worker re-fetches operator, target, bot and current roles; rechecks Calypsa RBAC, Discord Manage Roles and both role hierarchies; serializes guild role actions; and writes metadata-only audit events. Existing state is treated idempotently; uncertain Discord outcomes are never replayed.
+- No role deletion, permission/position mutation, bulk targeting, schema/data reset, deletion or paid agent/billing/infrastructure change. Issue #402; branch feat/part-788-dashboard-member-role-management. CI/review/merge/production verification pending.
