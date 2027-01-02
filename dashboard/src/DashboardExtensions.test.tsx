@@ -40,7 +40,7 @@ const roleLifecycle = (autorole: string | null) => ({
 
 describe("DashboardExtensions guild isolation", () => {
   it("renders persisted role mappings and removes them", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: false });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse({
@@ -160,11 +160,11 @@ describe("DashboardExtensions guild isolation", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Next ticket panel page" }));
     expect(await screen.findByText("Ticket panel #36 · Active")).toBeInTheDocument();
-    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Ticket panel pagination" })).getByText("Page 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Previous ticket panel page" }));
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Ticket panel pagination" })).getByText("Page 1")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
     expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Deactivate panel" })).not.toBeInTheDocument();
@@ -172,7 +172,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Ticket panel response was invalid. Refresh and try again.")).toBeInTheDocument();
     expect(screen.queryByText("No persistent ticket panels match this filter.")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Ticket panel pagination" })).getByText("Page 1")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=inactive")
     )).toBe(true);
@@ -255,10 +255,10 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument());
-    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Ticket inventory pagination" })).getByText("Page 1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next ticket page" }));
     expect(await screen.findByText("Ticket #8 · closed")).toBeInTheDocument();
-    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Ticket inventory pagination" })).getByText("Page 2")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next ticket page" })).toBeDisabled();
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input).endsWith("/community/tickets?limit=25&page=1&status=closed&member_id=701")
