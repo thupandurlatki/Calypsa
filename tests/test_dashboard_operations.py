@@ -557,6 +557,7 @@ def test_dashboard_discord_role_create_rejects_invalid_input_before_enqueue(monk
         {"name": "Community Helper", "color_hex": "blue", "confirmation": "CREATE DISCORD ROLE"},
         {"name": "Community Helper", "color_hex": "#12345", "confirmation": "CREATE DISCORD ROLE"},
         {"name": "Community Helper", "color_hex": "#5865F2", "confirmation": "confirm"},
+        {"name": "Community Helper", "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE", "permissions": 8},
     ]
     with TestClient(app) as client:
         for payload in invalid:
