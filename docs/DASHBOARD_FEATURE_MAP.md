@@ -1,6 +1,6 @@
 # Calypsa Dashboard Feature Map
 
-Updated: 2026-12-31
+Updated: 2027-01-02
 
 This document records the user-visible scope of the deployed Dashboard frontend, its API-backed operations, and the remaining bot-only execution boundaries. A feature is listed as available only when the deployed UI and a server-authorized API path exist.
 
