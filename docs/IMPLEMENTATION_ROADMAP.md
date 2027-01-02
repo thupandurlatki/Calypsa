@@ -7368,7 +7368,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] README release marker, release checklist, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/service/resource deletion, schema migration or data reset; no paid agent/model/VM/automation dispatch, billing or unrelated infrastructure change.
 
-### Part 784 — Dashboard ticket settings hydration (implementation submitted; CI/release pending) (complete; merged, CI-verified and deployed)
+### Part 784 — Dashboard ticket settings hydration (complete; merged, CI-verified and deployed)
 - [x] Include the selected guild's existing ticket category, staff role, transcript destination and safe update metadata in the existing `community.manage`-protected `/community` response.
 - [x] Return only string IDs/nulls and update metadata; do not expose ticket or transcript content. No new endpoint or schema migration.
 - [x] Hydrate the Dashboard ticket-settings form from the selected guild response during load/refresh/server switch, so saving an edit preserves the other persisted fields.
@@ -7379,19 +7379,19 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Update README release marker, release checklist, shared memory and coordination with final production evidence.
 - [x] No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
 
-### Part 785 — Dashboard ticket operations summary (implementation submitted; CI/release pending) (complete; merged, CI-verified and deployed)
+### Part 785 — Dashboard ticket operations summary (complete; merged, CI-verified and deployed)
 - [x] Expose the existing `CommunityWorkflowService.ticket_operations_summary` aggregate in the guild-scoped `community.manage` response.
 - [x] Return only five aggregate counts: open/closed/other tickets and active/inactive panels. The existing service uses one aggregate SQL statement and never loads ticket rows or transcript content.
 - [x] Render labelled aggregate counts separately from the paginated ticket inventory in Extended Management.
 - [x] Add API and Dashboard regression coverage; preserve existing bot `;ticket stats` and `/ticket stats` behavior.
 - [x] Update Dashboard API and feature-map documentation.
-- [ ] Complete PR CI and advisory review; resolve actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
-- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [x] Complete PR CI and advisory review; resolve actionable findings.
+- [x] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [x] Update README release marker, release checklist, shared memory and coordination with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
 
 
-### Part 786 — Confirmed single-member Dashboard moderation (implementation submitted; CI/release pending) (complete; merged, CI-verified and deployed)
+### Part 786 — Confirmed single-member Dashboard moderation (complete; merged, CI-verified and deployed)
 - [x] Add strict guild-scoped queue API for one warn/timeout/kick/ban/softban durable job.
 - [x] Require action-specific Calypsa RBAC before DB access, exact typed confirmation, valid target snowflake, bounded reason and timeout-only duration.
 - [x] Persist authenticated actor/target/action/reason/duration in existing `moderation_action` job with one attempt; API never calls Discord.
