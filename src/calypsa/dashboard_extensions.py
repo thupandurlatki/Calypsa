@@ -412,6 +412,14 @@ def _account_age_days_at_join(
     return age.days
 
 
+def _serialize_ticket_panel(row: CommunityTicketPanel) -> dict[str, object]:
+    return {
+        "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
+        "created_by": str(row.created_by), "is_active": bool(row.is_active),
+        "created_at": _iso(row.created_at),
+    }
+
+
 def _serialize_community(
     settings, suggestions, reports, polls, giveaways, tickets, afk, invites,
     invite_leaderboard: list[dict[str, int]] | None = None,
@@ -458,11 +466,7 @@ def _serialize_community(
             "created_at": _iso(row.created_at), "closed_at": _iso(row.closed_at),
             "has_transcript": bool(row.transcript),
         } for row in tickets],
-        "ticket_panels": [{
-            "id": int(row.id), "channel_id": str(row.channel_id), "message_id": str(row.message_id),
-            "created_by": str(row.created_by), "is_active": bool(row.is_active),
-            "created_at": _iso(row.created_at),
-        } for row in (ticket_panels or [])],
+        "ticket_panels": [_serialize_ticket_panel(row) for row in (ticket_panels or [])],
         "afk": [{
             "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
         } for row in afk],
@@ -1039,6 +1043,51 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             settings, suggestions, reports, polls, giveaways, tickets, afk,
             invite_attributions, invite_leaderboard, ticket_panels,
         )
+
+    @app.get("/api/v1/guilds/{guild_id}/community/ticket-panels", tags=["dashboard"])
+    async def dashboard_community_ticket_panels(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        params = request.query_params
+
+        def query_int(name: str, default: int) -> int:
+            raw = params.get(name)
+            if raw is None:
+                return default
+            try:
+                return int(raw)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"{name} must be an integer.") from None
+
+        limit = query_int("limit", 25)
+        page = query_int("page", 1)
+        status = params.get("status", "all")
+        if not 1 <= limit <= 25:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 25.")
+        if not 1 <= page <= 1000:
+            raise HTTPException(status_code=422, detail="page must be between 1 and 1000.")
+        if status not in {"all", "active", "inactive"}:
+            raise HTTPException(
+                status_code=422,
+                detail="status must be one of: all, active, inactive.",
+            )
+        try:
+            async with db.session() as session:
+                panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(
+                    guild_id, limit=limit, page=page, status=status,
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        return {
+            "items": [_serialize_ticket_panel(row) for row in panels],
+            "limit": limit,
+            "page": page,
+            "status": status,
+            "has_more": bool(has_more),
+        }
 
     @app.put("/api/v1/guilds/{guild_id}/community/settings", tags=["dashboard"])
     async def dashboard_community_settings(guild_id: int, payload: CommunitySettingsPayload, request: Request) -> dict[str, object]:

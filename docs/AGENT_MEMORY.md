@@ -825,3 +825,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Runtime verifiers VERIFIED: API `b5b8dd8a-5819-4245-b0c3-6f5d320abcd2` (private `/health/ready` HTTP 200, database connected, 2,433 ms); Dashboard `34e1d1b6-c7c6-4437-a108-9395f482a8cf` (Discord account connection and sign-in action visible); Bot `a055f22d-374e-4762-9664-9d7d1b8b61fe` (0 Python traceback matches/60s). An initial Dashboard verifier had a bad body-text expectation for the page title; the page was healthy, and a corrected verifier passed on the same deployment.
 - Final Railway environment: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work. No schema/data, secrets/variables, services/volumes, billing or infrastructure changes; no deletions or paid Railway Agent/VM/automation dispatch.
 - Issue #172 remains open because Railway Cloud Agent dispatch is billable and blocked by the previous HTTP 402 usage limit. Do not bypass via CLI/API or enable paid automation.
+
+
+## Part 780 implementation handoff (2027-01-02)
+- Issue #381 / PR pending / branch `feat/part-780-dashboard-ticket-panel-pagination`.
+- Scope: add a read-only `community.manage`-protected paginated API endpoint using `CommunityWorkflowService.list_ticket_panels_page`, plus Dashboard Previous/Next controls and `all`/`active`/`inactive` filtering.
+- API response is metadata-only and bounded (limit 1–25, page 1–1000); existing service provides guild isolation, newest-first ordering and `has_more` lookahead. No schema migration or ticket lifecycle mutation.
+- API and Dashboard tests are being added. Do not advance README Phase 16 marker beyond Part 779 until CI, merge, Railway deployment and runtime checks all pass.
+- No deletions, destructive DB operations, paid Railway agents, VMs or automation.

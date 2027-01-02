@@ -395,3 +395,8 @@ The authenticated GET /api/v1/guilds/{guild_id}/audit/operations response includ
 ## Community ticket-panel inventory
 
 `GET /api/v1/guilds/{guild_id}/community` includes `ticket_panels`, a newest-first list capped at 25 rows and scoped to the requested guild. It requires the existing authenticated Dashboard access check and `community.manage` permission. Each row contains only `id`, `channel_id`, `message_id`, `created_by`, `is_active` and `created_at`. The Dashboard may use the channel/message IDs to construct a Discord message link. This read-only inventory does not expose ticket transcript fields and does not publish, deactivate or otherwise mutate panels; those lifecycle actions remain bot-command workflows.
+
+
+## Paginated community ticket-panel inventory
+
+`GET /api/v1/guilds/{guild_id}/community/ticket-panels?limit=25&page=1&status=all` returns one newest-first page of persistent ticket panels. It uses the same authenticated Dashboard access check and requires `community.manage` before opening a database session. Query parameters: `limit` (integer 1–25, default 25), `page` (integer 1–1000, default 1), and `status` (`all`, `active` or `inactive`, default `all`). Invalid values return HTTP 422. The response contains `items` (each item is exactly `id`, `channel_id`, `message_id`, `created_by`, `is_active`, `created_at`), `limit`, `page`, `status` and `has_more`. The existing `CommunityWorkflowService.list_ticket_panels_page` provides guild scoping, stable newest-first ordering, status filtering and bounded `limit + 1` lookahead. No ticket transcript/content or mutation controls are exposed. Invalid query values use FastAPI's standard JSON error envelope, for example `{"detail":"limit must be between 1 and 25."}` with HTTP 422.

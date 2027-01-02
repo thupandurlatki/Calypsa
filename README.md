@@ -2835,3 +2835,10 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Railway production deployments on the merged commit: API `869eacd3-fc3a-4a31-aa4f-3b322f72f4d8`, Dashboard `7b4f8eb4-a77d-4b28-8f58-08a05ee14d5b`, Bot `7a2fbc83-b4d8-435e-b222-05a388ebc936`; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
 - Runtime verifiers: API `b5b8dd8a-5819-4245-b0c3-6f5d320abcd2` VERIFIED (private `/health/ready` HTTP 200, database connected, 2,433 ms); Dashboard `34e1d1b6-c7c6-4437-a108-9395f482a8cf` VERIFIED (Discord account connection and sign-in action visible); Bot `a055f22d-374e-4762-9664-9d7d1b8b61fe` VERIFIED (0 Python traceback matches over 60 seconds). The first Dashboard verifier used an incorrect body-text expectation for the page title; the page itself loaded correctly, and the corrected verifier passed on the same deployment.
 - Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work. No DB/schema/data, secrets/variables, services/volumes, billing or infrastructure changes; no deletions or paid Railway Agent/VM/automation dispatch. Issue #172 remains open because Railway Cloud Agent dispatch is still billable/blocked by the prior HTTP 402 usage limit.
+
+
+### Part 780 — Dashboard ticket-panel pagination and status filters (in progress)
+
+- Extend Part 779's read-only panel inventory with a dedicated guild-scoped API page endpoint and Dashboard Previous/Next controls.
+- Add `all`/`active`/`inactive` filters while retaining the 25-row page bound and metadata-only response.
+- Publishing/deactivation remain bot-only; no schema, ticket lifecycle or data mutation is introduced. Phase 16 release marker remains at Part 779 until Part 780 passes CI and production verification.

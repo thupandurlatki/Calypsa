@@ -730,6 +730,157 @@ def test_dashboard_community_ticket_panel_inventory_requires_community_manage(pe
 
 
 
+def test_dashboard_ticket_panel_page_endpoint_returns_bounded_metadata(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    captured = {}
+    panel = SimpleNamespace(
+        id=22, channel_id=123456789012345678, message_id=223456789012345678,
+        created_by=323456789012345678, is_active=False,
+        created_at=None,
+    )
+
+    async def page(self, guild_id, *, limit, page, status):
+        captured.update(guild_id=guild_id, limit=limit, page=page, status=status)
+        return [panel], True
+
+    monkeypatch.setattr(CommunityWorkflowService, "list_ticket_panels_page", page)
+
+    class Session:
+        pass
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/guilds/100/community/ticket-panels?limit=2&page=3&status=inactive",
+        )
+
+    assert response.status_code == 200
+    assert captured == {"guild_id": 100, "limit": 2, "page": 3, "status": "inactive"}
+    payload = response.json()
+    assert payload["page"] == 3
+    assert payload["limit"] == 2
+    assert payload["status"] == "inactive"
+    assert payload["has_more"] is True
+    assert payload["items"] == [{
+        "id": 22,
+        "channel_id": "123456789012345678",
+        "message_id": "223456789012345678",
+        "created_by": "323456789012345678",
+        "is_active": False,
+        "created_at": None,
+    }]
+    assert set(payload["items"][0]) == {
+        "id", "channel_id", "message_id", "created_by", "is_active", "created_at",
+    }
+
+
+def test_dashboard_ticket_panel_page_endpoint_returns_empty_page(monkeypatch):
+    from contextlib import asynccontextmanager
+    from calypsa.community_workflows import CommunityWorkflowService
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    async def empty_page(self, guild_id, *, limit, page, status):
+        assert (guild_id, limit, page, status) == (100, 25, 1, "all")
+        return [], False
+
+    monkeypatch.setattr(CommunityWorkflowService, "list_ticket_panels_page", empty_page)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community/ticket-panels")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [], "limit": 25, "page": 1, "status": "all", "has_more": False,
+    }
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["limit=abc", "page=1.5", "limit=0", "limit=26", "page=0", "page=1001", "status=unknown"],
+)
+def test_dashboard_ticket_panel_page_endpoint_rejects_invalid_query(query):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("invalid pagination parameters must be rejected before DB access")
+            yield None
+
+    async def access(_request, _guild_id, _requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get(f"/api/v1/guilds/100/community/ticket-panels?{query}")
+    assert response.status_code == 422
+
+
+def test_dashboard_ticket_panel_page_endpoint_requires_community_manage():
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized panel inventory must not query the database")
+            yield None
+
+    async def access(_request, _guild_id, requested):
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community/ticket-panels")
+    assert response.status_code == 403
+
+
+
 
 def test_community_serializer_includes_ticket_panel_metadata_without_ticket_content():
     from datetime import UTC, datetime

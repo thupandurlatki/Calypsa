@@ -874,3 +874,11 @@ No data, backups, branches, services or database records deleted.
 - Runtime verifiers VERIFIED: API `b5b8dd8a-5819-4245-b0c3-6f5d320abcd2` (private `/health/ready` HTTP 200, database connected, 2,433 ms); Dashboard `34e1d1b6-c7c6-4437-a108-9395f482a8cf` (Discord account connection and sign-in action visible); Bot `a055f22d-374e-4762-9664-9d7d1b8b61fe` (0 Python traceback matches/60s). An initial Dashboard verifier had a bad body-text expectation for the page title; the page was healthy, and a corrected verifier passed on the same deployment.
 - Final Railway environment: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work. No schema/data, secrets/variables, services/volumes, billing or infrastructure changes; no deletions or paid Railway Agent/VM/automation dispatch.
 - Issue #172 remains open because Railway Cloud Agent dispatch is billable and blocked by the previous HTTP 402 usage limit. Do not bypass via CLI/API or enable paid automation.
+
+
+### 2027-01-02 — Part 780 Dashboard ticket-panel pagination (in progress)
+- Owner: ChatGPT implementation; issue #381; branch `feat/part-780-dashboard-ticket-panel-pagination`.
+- Scope: extend Part 779's read-only ticket-panel inventory with an authenticated, guild-scoped page endpoint and Dashboard Previous/Next plus `all`/`active`/`inactive` filters.
+- The endpoint reuses `CommunityWorkflowService.list_ticket_panels_page`, validates `limit` 1–25 and `page` 1–1000, requires `community.manage` before DB access, and returns only the six panel metadata fields plus page metadata.
+- Preserve existing bot-only publish/deactivate workflows; no transcript exposure, schema changes, destructive operations or paid agent dispatch.
+- Phase 16 README release marker remains Part 779 until PR/post-merge CI and Railway production verification pass.

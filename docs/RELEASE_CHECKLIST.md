@@ -2130,3 +2130,14 @@ Use this checklist for every production release. CI success and production appro
 - [x] Runtime verifiers passed: API private `/health/ready` HTTP 200/database connected (2,433 ms); Dashboard Discord sign-in entry visible; Bot 0 traceback matches over 60 seconds.
 - [x] Final Railway status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - [x] README Phase 16 production marker, roadmap, shared memory and coordination updated through Part 779.
+
+
+## Part 780 — Dashboard ticket-panel pagination and status filters
+- [x] Add the read-only paginated API endpoint using the existing `community.manage` guard and ticket-panel page service.
+- [x] Validate query parsing, page/limit bounds and `all`/`active`/`inactive` filter values; serialize only the six panel metadata fields.
+- [x] Add API endpoint tests for metadata, pagination arguments, invalid query values and permission denial.
+- [x] Add Dashboard Previous/Next controls, status filter, stale-request guard and loading/error/empty handling.
+- [x] Add Dashboard tests for first-page loading, next/previous navigation, status-filter reset, empty results and malformed page payloads; wait for authoritative page metadata before enabling Next.
+- [ ] Pass PR CI and advisory reviews; resolve actionable findings.
+- [ ] Merge to `main`, confirm post-merge CI, deploy API/Dashboard/Bot and verify runtime health.
+- [ ] Update README release marker, roadmap, release checklist and shared agent handoff with final production evidence.

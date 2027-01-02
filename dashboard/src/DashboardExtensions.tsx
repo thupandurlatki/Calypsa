@@ -29,6 +29,15 @@ type CommunityData = {
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
 };
 
+type TicketPanelStatus = "all" | "active" | "inactive";
+type TicketPanelPageData = {
+  items: NonNullable<CommunityData["ticket_panels"]>;
+  limit: number;
+  page: number;
+  status: TicketPanelStatus;
+  has_more: boolean;
+};
+
 type SocialData = {
   counters:{id:number; channel_id:string; metric:string; label_format:string; enabled:boolean}[];
   custom_commands:{id:number; trigger:string; response:string; cooldown_seconds:number; enabled:boolean}[];
@@ -254,11 +263,18 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [loadedGuildId, setLoadedGuildId] = useState<string | null>(null);
   const activeGuildIdRef = useRef(guildId);
   const refreshVersionRef = useRef(0);
+  const ticketPanelRequestVersionRef = useRef(0);
   const isLoadedForCurrentGuild = loaded && loadedGuildId === guildId;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
+  const [ticketPanelRows, setTicketPanelRows] = useState<NonNullable<CommunityData["ticket_panels"]>>([]);
+  const [ticketPanelPage, setTicketPanelPage] = useState(1);
+  const [ticketPanelStatus, setTicketPanelStatus] = useState<TicketPanelStatus>("all");
+  const [ticketPanelHasMore, setTicketPanelHasMore] = useState(false);
+  const [ticketPanelLoading, setTicketPanelLoading] = useState(false);
+  const [ticketPanelError, setTicketPanelError] = useState("");
   const [social, setSocial] = useState<SocialData | null>(null);
   const [modStats, setModStats] = useState<ModStats | null>(null);
   const [jobs, setJobs] = useState<{id:number; job_type:string; status:string; run_at:string|null; last_error:string|null; attempts:number; max_attempts:number}[]>([]);
@@ -358,6 +374,9 @@ export default function DashboardExtensions({ guildId }: Props) {
   async function refresh() {
     const requestedGuildId = guildId;
     const refreshVersion = ++refreshVersionRef.current;
+    ticketPanelRequestVersionRef.current += 1;
+    setTicketPanelLoading(false);
+    setTicketPanelError("");
     const requestBase = "/api/v1/guilds/" + encodeURIComponent(requestedGuildId);
     const isCurrentRequest = () => (
       activeGuildIdRef.current === requestedGuildId && refreshVersionRef.current === refreshVersion
@@ -402,6 +421,13 @@ export default function DashboardExtensions({ guildId }: Props) {
         ...rawCommunityData,
         ticket_panels: Array.isArray(rawCommunityData.ticket_panels) ? rawCommunityData.ticket_panels : [],
       } : null);
+      const initialTicketPanels = Array.isArray(rawCommunityData?.ticket_panels) ? rawCommunityData.ticket_panels : [];
+      setTicketPanelRows(initialTicketPanels);
+      setTicketPanelPage(1);
+      setTicketPanelStatus("all");
+      setTicketPanelHasMore(false);
+      setTicketPanelLoading(false);
+      setTicketPanelError("");
       const socialValue = socialData as SocialData | null;
       setSocial(socialValue);
       setSocialCounterChannel(socialValue?.counters[0]?.channel_id ?? "");
@@ -470,6 +496,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       setBoostChannel((communityData as CommunityData | null)?.settings.boost_channel_id ?? "");
       setBoostMessage((communityData as CommunityData | null)?.settings.boost_message ?? "");
       setLoaded(true);
+      if (caps.community) void loadTicketPanelPage(1, "all");
     } catch (reason) {
       if (isCurrentRequest()) {
         setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
@@ -479,10 +506,61 @@ export default function DashboardExtensions({ guildId }: Props) {
     }
   }
 
+  async function loadTicketPanelPage(page: number, status: TicketPanelStatus) {
+    const requestedGuildId = guildId;
+    const requestVersion = ++ticketPanelRequestVersionRef.current;
+    setTicketPanelLoading(true);
+    setTicketPanelError("");
+    try {
+      const data = await request<TicketPanelPageData>(
+        base + "/community/ticket-panels?limit=25&page=" + page + "&status=" + status,
+      );
+      if (
+        activeGuildIdRef.current !== requestedGuildId
+        || ticketPanelRequestVersionRef.current !== requestVersion
+      ) return;
+      if (!Array.isArray(data.items)) {
+        setTicketPanelRows([]);
+        setTicketPanelHasMore(false);
+        setTicketPanelError("Ticket panel response was invalid. Refresh and try again.");
+        return;
+      }
+      const rows = data.items;
+      if (page > 1 && rows.length === 0) {
+        setTicketPanelHasMore(false);
+        setTicketPanelError("No more ticket panels on this page.");
+        return;
+      }
+      setTicketPanelRows(rows);
+      setTicketPanelPage(Number.isSafeInteger(data.page) && data.page > 0 ? data.page : page);
+      setTicketPanelStatus(status);
+      setTicketPanelHasMore(data.has_more === true);
+    } catch (reason) {
+      if (
+        activeGuildIdRef.current === requestedGuildId
+        && ticketPanelRequestVersionRef.current === requestVersion
+      ) {
+        setTicketPanelError(reason instanceof Error ? reason.message : "Ticket panels could not be loaded.");
+      }
+    } finally {
+      if (
+        activeGuildIdRef.current === requestedGuildId
+        && ticketPanelRequestVersionRef.current === requestVersion
+      ) setTicketPanelLoading(false);
+    }
+  }
+
   useLayoutEffect(() => {
     if (activeGuildIdRef.current === guildId) return;
     activeGuildIdRef.current = guildId;
     refreshVersionRef.current += 1;
+    ticketPanelRequestVersionRef.current += 1;
+    setTicketPanelRows([]);
+    setTicketPanelPage(1);
+    setTicketPanelStatus("all");
+    setTicketPanelHasMore(false);
+    setTicketPanelLoading(false);
+    setTicketPanelError("");
     setCapabilities(null);
     setLoaded(false);
     setLoadedGuildId(null);
@@ -950,8 +1028,32 @@ export default function DashboardExtensions({ guildId }: Props) {
                     },"Ticket close queued to the bot.")}>Close ticket</button>}
                   </li>
                 ))}
-                <li key="ticket-panels-heading"><div><strong>Persistent ticket panels</strong><span>Read-only inventory · Publishing and deactivation remain bot-only.</span></div></li>
-                {(community.ticket_panels ?? []).slice(0, 25).map(item => (
+                <li key="ticket-panels-heading">
+                  <div>
+                    <strong>Persistent ticket panels</strong>
+                    <span>Read-only inventory · Publishing and deactivation remain bot-only.</span>
+                  </div>
+                  <div className="operation-actions">
+                    <label>
+                      Panel status
+                      <select aria-label="Ticket panel status filter" className="secondary-button"
+                        value={ticketPanelStatus} disabled={ticketPanelLoading}
+                        onChange={event => void loadTicketPanelPage(1, event.target.value as TicketPanelStatus)}>
+                        <option value="all">All</option>
+                        <option value="active">Active</option>
+                        <option value="inactive">Inactive</option>
+                      </select>
+                    </label>
+                    <span>Page {ticketPanelPage}</span>
+                    <button type="button" className="secondary-button" aria-label="Previous ticket panel page" disabled={ticketPanelLoading || ticketPanelPage <= 1}
+                      onClick={() => void loadTicketPanelPage(ticketPanelPage - 1, ticketPanelStatus)}>Previous</button>
+                    <button type="button" className="secondary-button" aria-label="Next ticket panel page" disabled={ticketPanelLoading || !ticketPanelHasMore}
+                      onClick={() => void loadTicketPanelPage(ticketPanelPage + 1, ticketPanelStatus)}>Next</button>
+                  </div>
+                  {ticketPanelLoading && <small>Loading ticket panels…</small>}
+                  {ticketPanelError && <p role="alert">{ticketPanelError}</p>}
+                </li>
+                {ticketPanelRows.map(item => (
                   <li key={"tp"+item.id}>
                     <div>
                       <strong>Ticket panel #{item.id} · {item.is_active ? "Active" : "Inactive"}</strong>
@@ -963,6 +1065,9 @@ export default function DashboardExtensions({ guildId }: Props) {
                     )}
                   </li>
                 ))}
+                {ticketPanelRows.length === 0 && !ticketPanelLoading && !ticketPanelError && (
+                  <li key="ticket-panels-empty"><span>No persistent ticket panels match this filter.</span></li>
+                )}
                 {community.reports.slice(0, 8).map(item => (
                   <li key={"r"+item.id}><div><strong>Report #{item.id} · {item.status}</strong><span>Reporter {item.reporter_id} · Target {item.target_id} · {date(item.created_at)}</span><p>{item.reason}</p></div>
                     <div className="operation-actions">{["reviewing","resolved","dismissed"].map(status =>

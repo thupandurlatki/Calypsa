@@ -51,6 +51,19 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=active")) return jsonResponse({ items: "malformed", limit: "bad", page: "bad", status: "unknown", has_more: "yes" });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
+        limit: 25, page: 1, status: "all", has_more: true,
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=2&status=all")) return jsonResponse({
+        items: [{ id: 36, channel_id: "502", message_id: "602", created_by: "702", is_active: true, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 2, status: "all", has_more: false,
+      });
+      if (url.includes("/community/ticket-panels?")) return jsonResponse({
+        items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 1, status: "inactive", has_more: false,
+      });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" });
@@ -93,7 +106,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({
         settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
-        ticket_panels: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
+        ticket_panels: Array.from({ length: 25 }, (_, index) => ({ id: 11 + index, channel_id: "500", message_id: String(600 + index), created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" })),
         invites: [{
           member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
           source: "invite", joined_at: "2026-12-26T12:00:00Z",
@@ -106,6 +119,19 @@ describe("DashboardExtensions guild isolation", () => {
           account_age_days_at_join: 1, new_account_at_join: true,
         }],
         invite_leaderboard: [{ inviter_id: "401", invite_count: 1 }],
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=active")) return jsonResponse({ items: "malformed", limit: "bad", page: "bad", status: "unknown", has_more: "yes" });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
+        limit: 25, page: 1, status: "all", has_more: true,
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=2&status=all")) return jsonResponse({
+        items: [{ id: 36, channel_id: "502", message_id: "602", created_by: "702", is_active: true, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 2, status: "all", has_more: false,
+      });
+      if (url.includes("/community/ticket-panels?")) return jsonResponse({
+        items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 1, status: "inactive", has_more: false,
       });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
@@ -123,9 +149,30 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Member 400")).toBeInTheDocument();
     expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open panel message" })).toHaveAttribute(
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=all")
+    )).toBe(true));
+    expect(screen.getAllByRole("link", { name: "Open panel message" })[0]).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Next ticket panel page" }));
+    expect(await screen.findByText("Ticket panel #36 · Active")).toBeInTheDocument();
+    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous ticket panel page" }));
+    expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
+    expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "active" } });
+    expect(await screen.findByText("Ticket panel response was invalid. Refresh and try again.")).toBeInTheDocument();
+    expect(screen.queryByText("No persistent ticket panels match this filter.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=inactive")
+    )).toBe(true);
     expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
     expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
     expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
@@ -150,6 +197,41 @@ describe("DashboardExtensions guild isolation", () => {
       expect(body.leave_message).toBe("{user} left {server}");
       expect(body.boost_channel_id).toBe("302");
     });
+  });
+
+  it("shows the empty ticket-panel state when the API returns a valid empty page", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [], limit: 25, page: 1, status: "all", has_more: false,
+      });
+      if (url.endsWith("/social")) return jsonResponse({
+        counters: [], custom_commands: [], starboard: null, sticky: [],
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels") || url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("No persistent ticket panels match this filter.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous ticket panel page" })).toBeDisabled();
   });
 
   it("retries transient GET failures but never replays a role mutation", async () => {
