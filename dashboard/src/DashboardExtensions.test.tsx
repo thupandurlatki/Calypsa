@@ -218,7 +218,9 @@ describe("DashboardExtensions guild isolation", () => {
           leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
         },
         suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
-        ticket_panels: [], ticket_settings: currentTicketSettings, invites: [], invite_leaderboard: [],
+        ticket_panels: [], ticket_settings: currentTicketSettings,
+        ticket_summary: { open_tickets: 7, closed_tickets: 12, other_tickets: 1, active_panels: 2, inactive_panels: 3 },
+        invites: [], invite_leaderboard: [],
       });
       if (url.endsWith("/community/tickets/settings") && init?.method === "PUT") {
         currentTicketSettings = JSON.parse(String(init.body ?? "{}"));
@@ -264,6 +266,12 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByLabelText("Ticket category ID")).toHaveValue("400");
     expect(screen.getByLabelText("Ticket staff role ID")).toHaveValue("500");
     expect(screen.getByLabelText("Transcript channel ID")).toHaveValue("600");
+    const summary = screen.getByRole("group", { name: "Ticket operations summary" });
+    expect(summary).toHaveTextContent("7 open tickets");
+    expect(summary).toHaveTextContent("12 closed tickets");
+    expect(summary).toHaveTextContent("1 other ticket");
+    expect(summary).toHaveTextContent("2 active panels");
+    expect(summary).toHaveTextContent("3 inactive panels");
 
     fireEvent.change(screen.getByLabelText("Ticket status filter"), { target: { value: "closed" } });
     expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();

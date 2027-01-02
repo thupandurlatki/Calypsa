@@ -920,3 +920,10 @@ No data, backups, branches, services or database records deleted.
 - Adds safe ticket-settings metadata to the existing authenticated, guild-scoped `/community` response under `community.manage` and hydrates the three form fields on load/refresh/guild switch. No transcript data, new endpoint, schema or migration.
 - API/UI regression coverage added for configured/null settings and preserving unchanged fields when one field is edited. CI/review/merge/production verification pending.
 - No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+### 2027-01-02 — Part 785 Dashboard ticket operations summary (issue #395)
+- Owner: ChatGPT implementation; branch `feat/part-785-dashboard-ticket-operations-summary`.
+- Reuses the existing single-query aggregate `CommunityWorkflowService.ticket_operations_summary` and adds its five guild-scoped counts to the existing `community.manage` response.
+- Extended Management displays open/closed/other ticket and active/inactive panel counts separately from paginated ticket details. No ticket row/transcript content is loaded; bot stats command remains compatible.
+- API/UI tests and API/feature-map docs added. CI/review/merge/production verification pending.
+- No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.

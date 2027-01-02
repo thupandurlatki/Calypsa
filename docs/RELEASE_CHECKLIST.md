@@ -2198,3 +2198,14 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
 - [ ] Update README release marker, roadmap, shared memory and coordination.
 - [x] No ticket/settings/message/panel/row/branch/resource deletion, schema migration/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+## Part 785 — Dashboard ticket operations summary (release pending)
+- [x] Add accurate guild-scoped aggregate counts for open/closed/other tickets and active/inactive panels to the `community.manage` response.
+- [x] Render summary counts separately from paginated ticket detail rows; do not load transcript content.
+- [x] Add API/UI regressions and preserve bot `;ticket stats`/`/ticket stats` behavior.
+- [x] Update Dashboard API and feature-map docs.
+- [ ] PR CI and advisory review pass; resolve all actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
+- [ ] Update README release marker, roadmap, shared memory and coordination.
+- [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.

@@ -688,7 +688,15 @@ async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bo
             updated_by=42, updated_at=None,
         )
 
+    async def ticket_operations_summary(self, guild_id):
+        assert guild_id == 100
+        return {
+            "open_tickets": 7, "closed_tickets": 12, "other_tickets": 1,
+            "active_panels": 2, "inactive_panels": 3,
+        }
+
     monkeypatch.setattr(CommunityWorkflowService, "ticket_settings", ticket_settings)
+    monkeypatch.setattr(CommunityWorkflowService, "ticket_operations_summary", ticket_operations_summary)
 
     async def access(_request, guild_id, requested):
         assert guild_id == 100
@@ -707,6 +715,11 @@ async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bo
         "category_id": "123", "staff_role_id": "456", "transcript_channel_id": "789",
         "updated_by": "42", "updated_at": None,
     }
+    assert response.json()["ticket_summary"] == {
+        "open_tickets": 7, "closed_tickets": 12, "other_tickets": 1,
+        "active_panels": 2, "inactive_panels": 3,
+    }
+    assert "transcript" not in str(response.json()["ticket_summary"]).lower()
     panel_queries = [
         statement for statement in captured["statements"]
         if "community_ticket_panels" in str(statement)

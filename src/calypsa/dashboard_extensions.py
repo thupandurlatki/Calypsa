@@ -429,6 +429,7 @@ def _serialize_community(
     invite_leaderboard: list[dict[str, int]] | None = None,
     ticket_panels: list[CommunityTicketPanel] | None = None,
     ticket_settings=None,
+    ticket_summary: dict[str, int] | None = None,
 ) -> dict[str, object]:
     return {
         "settings": {
@@ -478,6 +479,10 @@ def _serialize_community(
             "transcript_channel_id": str(ticket_settings.transcript_channel_id) if ticket_settings and ticket_settings.transcript_channel_id else None,
             "updated_by": str(ticket_settings.updated_by) if ticket_settings and ticket_settings.updated_by else None,
             "updated_at": _iso(ticket_settings.updated_at) if ticket_settings else None,
+        },
+        "ticket_summary": {
+            key: int((ticket_summary or {}).get(key, 0))
+            for key in ("open_tickets", "closed_tickets", "other_tickets", "active_panels", "inactive_panels")
         },
         "afk": [{
             "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
@@ -1038,6 +1043,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 ).limit(25)
             )).all())
             ticket_settings = await CommunityWorkflowService(session).ticket_settings(guild_id)
+            ticket_summary = await CommunityWorkflowService(session).ticket_operations_summary(guild_id)
             afk = list((await session.scalars(
                 select(MemberAFK).where(
                     MemberAFK.guild_id == guild_id,
@@ -1054,7 +1060,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             invite_leaderboard = await CommunityService(session).top_invite_leaderboard(guild_id, limit=10)
         return _serialize_community(
             settings, suggestions, reports, polls, giveaways, tickets, afk,
-            invite_attributions, invite_leaderboard, ticket_panels, ticket_settings,
+            invite_attributions, invite_leaderboard, ticket_panels, ticket_settings, ticket_summary,
         )
 
     @app.post("/api/v1/guilds/{guild_id}/community/ticket-panels", status_code=201, tags=["dashboard"])

@@ -2882,3 +2882,9 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Fixes a data-preservation gap in Extended Management: the ticket category, staff role and transcript destination fields were initialized blank instead of loading the selected guild's persisted configuration. Saving the form could therefore unintentionally clear values the operator had not seen.
 - The existing guild-scoped `/community` response now includes metadata-only `ticket_settings`; the Dashboard hydrates the fields on initial load, refresh and server switch. No transcript content or new schema is involved.
 - Issue #393; branch `fix/part-784-dashboard-ticket-settings-hydration`. CI/review/merge/production rollout are pending.
+
+### Part 785 — Dashboard ticket operations summary (implementation in progress)
+
+- Exposes the existing one-query aggregate ticket/panel statistics through the authenticated, guild-scoped `community.manage` response and displays open/closed/other ticket plus active/inactive panel counts in Extended Management.
+- Uses only five aggregate counts; it does not load ticket rows or transcript content. Existing `;ticket stats` and `/ticket stats` remain supported.
+- Issue #395; branch `feat/part-785-dashboard-ticket-operations-summary`. CI/review/merge/production rollout are pending.

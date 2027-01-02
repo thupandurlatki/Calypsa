@@ -7378,3 +7378,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
 - [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
 - [ ] No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
+
+### Part 785 — Dashboard ticket operations summary (implementation submitted; CI/release pending)
+- [x] Expose the existing `CommunityWorkflowService.ticket_operations_summary` aggregate in the guild-scoped `community.manage` response.
+- [x] Return only five aggregate counts: open/closed/other tickets and active/inactive panels. The existing service uses one aggregate SQL statement and never loads ticket rows or transcript content.
+- [x] Render labelled aggregate counts separately from the paginated ticket inventory in Extended Management.
+- [x] Add API and Dashboard regression coverage; preserve existing bot `;ticket stats` and `/ticket stats` behavior.
+- [x] Update Dashboard API and feature-map documentation.
+- [ ] Complete PR CI and advisory review; resolve actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [ ] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.

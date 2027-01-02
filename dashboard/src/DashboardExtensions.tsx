@@ -28,6 +28,10 @@ type CommunityData = {
     category_id:string|null; staff_role_id:string|null; transcript_channel_id:string|null;
     updated_by:string|null; updated_at:string|null;
   };
+  ticket_summary?: {
+    open_tickets:number; closed_tickets:number; other_tickets:number;
+    active_panels:number; inactive_panels:number;
+  };
   afk: { user_id:string; reason:string; since:string|null }[];
   invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null; account_age_days_at_join:number|null; new_account_at_join:boolean }[];
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
@@ -1211,6 +1215,15 @@ export default function DashboardExtensions({ guildId }: Props) {
                     <strong>Ticket inventory and history</strong>
                     <span>Guild-scoped metadata only · Transcript contents are never returned to the Dashboard.</span>
                   </div>
+                  {community.ticket_summary ? (
+                    <div className="operations-health" role="group" aria-label="Ticket operations summary">
+                      <span>{community.ticket_summary.open_tickets} open {community.ticket_summary.open_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.closed_tickets} closed {community.ticket_summary.closed_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.other_tickets} other {community.ticket_summary.other_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.active_panels} active {community.ticket_summary.active_panels === 1 ? "panel" : "panels"}</span>
+                      <span>{community.ticket_summary.inactive_panels} inactive {community.ticket_summary.inactive_panels === 1 ? "panel" : "panels"}</span>
+                    </div>
+                  ) : null}
                   <div className="operation-actions" role="group" aria-label="Ticket inventory pagination">
                     <label>
                       Ticket status
