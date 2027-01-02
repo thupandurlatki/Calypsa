@@ -927,3 +927,10 @@ No data, backups, branches, services or database records deleted.
 - Extended Management displays open/closed/other ticket and active/inactive panel counts separately from paginated ticket details. No ticket row/transcript content is loaded; bot stats command remains compatible.
 - API/UI tests and API/feature-map docs added. CI/review/merge/production verification pending.
 - No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+### 2027-01-02 — Part 786 Dashboard single-member moderation (issue #397)
+- Owner: ChatGPT implementation; branch `feat/part-786-dashboard-live-moderation`.
+- API queues only one durable `moderation_action` job; no direct Discord action from API. Action-specific RBAC is checked before DB access; strict single-target ID, reason, duration and exact confirmation are validated.
+- Dashboard receives action-specific permission flags and exposes one-member moderation controls only for allowed actions. Worker delegates to existing `ModerationService.execute` to revalidate actor/target membership, role hierarchy, Discord permissions, exemptions and RBAC; ambiguous external outcomes remain quarantined.
+- Status: implementation/tests in progress; CI/review/production rollout pending. No bulk targeting, deletion, schema/data reset, paid AI/VM/automation or billing/infrastructure change.

@@ -881,3 +881,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Adds the summary to the existing `community.manage`-protected `/community` response and renders the five counts in Extended Management, separate from paginated ticket details. Existing bot `;ticket stats` and `/ticket stats` commands remain unchanged.
 - API/UI regression coverage and Dashboard API/feature-map documentation added. PR/CI/review/production rollout pending.
 - No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or infrastructure change.
+
+
+## Part 786 in progress — Confirmed single-member Dashboard moderation (2027-01-02)
+- Issue #397; branch `feat/part-786-dashboard-live-moderation`.
+- API endpoint `POST /api/v1/guilds/{guild_id}/moderation/actions` requires the action-specific permission before DB access, validates a single ASCII snowflake, bounded reason, exact `EXECUTE MODERATION` phrase and timeout-only duration, and enqueues one `moderation_action` job with max_attempts=1. It never calls Discord.
+- Dashboard guild overview returns five action-specific capability flags; Extended Management adds a single-member confirmed form. Worker-side execution still rechecks membership, RBAC, Discord permissions, hierarchy and exemptions via existing `ModerationService`.
+- API/UI tests and docs added; CI/review/deployment pending. No bulk actions, schema migration, data reset, deletions, paid agent/model/VM/automation, billing or infrastructure changes.

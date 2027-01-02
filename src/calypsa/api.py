@@ -2373,6 +2373,26 @@ def create_app(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "rbac.manage",
                 )
+                can_moderate_warn = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.warn",
+                )
+                can_moderate_timeout = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.timeout",
+                )
+                can_moderate_kick = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.kick",
+                )
+                can_moderate_ban = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.ban",
+                )
+                can_moderate_softban = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.softban",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -2386,6 +2406,11 @@ def create_app(
             "can_view_audit": can_view_audit,
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
+            "can_moderate_warn": can_moderate_warn,
+            "can_moderate_timeout": can_moderate_timeout,
+            "can_moderate_kick": can_moderate_kick,
+            "can_moderate_ban": can_moderate_ban,
+            "can_moderate_softban": can_moderate_softban,
         }
 
     @app.post(

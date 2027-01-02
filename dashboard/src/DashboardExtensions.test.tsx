@@ -714,6 +714,11 @@ describe("Dashboard massban approval bypass", () => {
       canBypassMassban={true}
       canViewCaseNotes={false}
       canAddCaseNotes={false}
+      canModerateWarn={false}
+      canModerateTimeout={false}
+      canModerateKick={false}
+      canModerateBan={false}
+      canModerateSoftban={false}
     />);
     fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
     const targets = await screen.findByPlaceholderText("123456789012345678, 234567890123456789");

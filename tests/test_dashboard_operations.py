@@ -179,7 +179,7 @@ def test_case_note_payload_rejects_untrusted_extra_fields():
 
 def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions(monkeypatch):
     from contextlib import asynccontextmanager
-    from datetime import UTC, datetime
+    from datetime import datetime
     from types import SimpleNamespace
 
     from fastapi import FastAPI
@@ -277,3 +277,151 @@ def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions
         assert missing_permission in response.json()["detail"]
         assert "create" not in captured
         assert "job" not in captured
+
+
+def test_dashboard_moderation_action_queues_one_durable_job_with_action_permission(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    captured = {}
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(id=88, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("moderation.warn",)
+        return Database(), 42, {}, {"moderation.warn": True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    payload = {
+        "target_user_id": "123456789012345678",
+        "action": "warn",
+        "reason": "Repeated spam",
+        "confirmation": "EXECUTE MODERATION",
+        "duration_seconds": None,
+    }
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/moderation/actions", json=payload)
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "job_id": 88, "status": "queued", "action": "warn",
+        "target_user_id": "123456789012345678", "queued": True,
+    }
+    assert captured["guild_id"] == 100
+    assert captured["job_type"] == "moderation_action"
+    assert captured["payload"] == {
+        "actor_id": 42, "target_user_id": 123456789012345678,
+        "action": "warn", "reason": "Repeated spam", "duration_seconds": None,
+    }
+    assert captured["created_by"] == 42
+    assert captured["max_attempts"] == 1
+    assert isinstance(captured["run_at"], datetime)
+    assert captured["run_at"].tzinfo is not None and captured["run_at"].utcoffset() is not None
+
+
+def test_dashboard_moderation_action_denies_before_database_access(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized moderation action must not open a database session")
+            yield None
+
+    async def access(_request, guild_id, requested):
+        assert requested == ("moderation.ban",)
+        return Database(), 42, {}, {}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/moderation/actions", json={
+            "target_user_id": "123456789012345678", "action": "ban",
+            "reason": "Confirmed abuse", "confirmation": "EXECUTE MODERATION",
+        })
+    assert response.status_code == 403
+    assert "moderation.ban" in response.json()["detail"]
+
+
+def test_dashboard_moderation_action_rejects_invalid_payloads_without_enqueue(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    calls = []
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(id=1, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {requested[0]: True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    valid = {
+        "target_user_id": "123456789012345678", "action": "warn",
+        "reason": "Reason", "confirmation": "EXECUTE MODERATION",
+    }
+    invalid_payloads = [
+        {**valid, "target_user_id": "１２３４５６７８９０１２３４５６７８"},
+        {**valid, "target_user_id": "9223372036854775808"},
+        {**valid, "target_user_id": "42"},
+        {**valid, "action": "massban"},
+        {**valid, "reason": "   "},
+        {**valid, "confirmation": "confirm"},
+        {**valid, "action": "timeout", "duration_seconds": None},
+        {**valid, "action": "timeout", "duration_seconds": 0},
+        {**valid, "action": "timeout", "duration_seconds": 2419201},
+        {**valid, "action": "warn", "duration_seconds": 60},
+    ]
+    with TestClient(app) as client:
+        for payload in invalid_payloads:
+            response = client.post("/api/v1/guilds/100/moderation/actions", json=payload)
+            assert response.status_code in {422}
+    assert calls == []

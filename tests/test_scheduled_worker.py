@@ -1118,3 +1118,95 @@ async def test_structure_restore_cancellation_records_unknown_outcome_and_keeps_
             assert events[0].details["outcome"] == "unknown"
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_worker_fetches_operator_and_target_when_member_cache_misses(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from calypsa.moderation import ModerationService
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    actor = SimpleNamespace(id=42, source="fresh")
+    target = SimpleNamespace(id=123456789012345678, source="fresh")
+    stale_actor = SimpleNamespace(id=42, source="cached")
+    stale_target = SimpleNamespace(id=target.id, source="cached")
+    fetched = []
+
+    class Guild:
+        owner_id = 900
+
+        def get_member(self, user_id):
+            return {42: stale_actor, target.id: stale_target}[user_id]
+
+        async def fetch_member(self, user_id):
+            fetched.append(user_id)
+            return {42: actor, target.id: target}[user_id]
+
+    guild = Guild()
+
+    class Bot:
+        def get_guild(self, guild_id):
+            assert guild_id == 100
+            return guild
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    calls = []
+
+    async def execute(self, received_guild, received_actor, received_target, action, reason, *, duration=None):
+        calls.append((received_guild, received_actor, received_target, action, reason, duration))
+        return SimpleNamespace(case_number=55)
+
+    monkeypatch.setattr(ModerationService, "execute", execute)
+    worker = ScheduledJobWorker(Bot(), Database())
+    result = await worker._execute_moderation_action(100, {
+        "actor_id": 42,
+        "target_user_id": target.id,
+        "action": "warn",
+        "reason": "Dashboard warning",
+        "duration_seconds": None,
+    }, 99)
+
+    assert result == 55
+    assert fetched == [42, target.id]
+    assert calls == [(guild, actor, target, "warn", "Dashboard warning", None)]
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_worker_fails_closed_when_target_left_server(monkeypatch):
+    from types import SimpleNamespace
+
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    actor = SimpleNamespace(id=42)
+
+    class Guild:
+        owner_id = 900
+
+        def get_member(self, user_id):
+            return actor if user_id == 42 else None
+
+        async def fetch_member(self, user_id):
+            if user_id == 42:
+                return actor
+            raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "missing")
+
+    class Bot:
+        def get_guild(self, _guild_id):
+            return Guild()
+
+    worker = ScheduledJobWorker(Bot(), SimpleNamespace())
+    with pytest.raises(SchedulerError, match="target member is no longer in this server"):
+        await worker._execute_moderation_action(100, {
+            "actor_id": 42,
+            "target_user_id": 123456789012345678,
+            "action": "warn",
+            "reason": "Dashboard warning",
+            "duration_seconds": None,
+        }, 99)

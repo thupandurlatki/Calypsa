@@ -33,6 +33,11 @@ type DashboardGuildOverview = {
   can_bypass_massban?: boolean;
   can_view_case_notes?: boolean;
   can_add_case_notes?: boolean;
+  can_moderate_warn?: boolean;
+  can_moderate_timeout?: boolean;
+  can_moderate_kick?: boolean;
+  can_moderate_ban?: boolean;
+  can_moderate_softban?: boolean;
   permission_catalog?: string[];
   roles?: DashboardRole[] | null;
   security?: DashboardSecuritySettings | null;
@@ -1201,6 +1206,11 @@ export default function App() {
                     canBypassMassban={selectedOverview.can_bypass_massban === true}
                     canViewCaseNotes={selectedOverview.can_view_case_notes === true}
                     canAddCaseNotes={selectedOverview.can_add_case_notes === true}
+                    canModerateWarn={selectedOverview.can_moderate_warn === true}
+                    canModerateTimeout={selectedOverview.can_moderate_timeout === true}
+                    canModerateKick={selectedOverview.can_moderate_kick === true}
+                    canModerateBan={selectedOverview.can_moderate_ban === true}
+                    canModerateSoftban={selectedOverview.can_moderate_softban === true}
                   />
                   <DashboardExtensions key={`dashboard-extensions-${selectedOverview.guild.id}`} guildId={selectedOverview.guild.id} />
                   {selectedOverview.can_manage_settings && (

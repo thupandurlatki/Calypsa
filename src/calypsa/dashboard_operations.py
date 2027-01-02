@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, StrictBool, StrictStr
+from pydantic import BaseModel, ConfigDict, StrictBool, StrictInt, StrictStr
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -68,6 +68,14 @@ class MassbanReviewPayload(_StrictPayload):
 
 class CaseNotePayload(_StrictPayload):
     note: StrictStr
+
+
+class DashboardModerationActionPayload(_StrictPayload):
+    target_user_id: StrictStr
+    action: StrictStr
+    reason: StrictStr
+    confirmation: StrictStr
+    duration_seconds: StrictInt | None = None
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -589,6 +597,79 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         except SQLAlchemyError:
             raise HTTPException(status_code=503, detail="Massban review could not be recorded.") from None
 
+
+    @app.post(
+        "/api/v1/guilds/{guild_id}/moderation/actions",
+        status_code=202,
+        tags=["dashboard"],
+    )
+    async def queue_dashboard_moderation_action(
+        guild_id: int, payload: DashboardModerationActionPayload, request: Request,
+    ) -> dict[str, object]:
+        action_permissions = {
+            "warn": "moderation.warn",
+            "timeout": "moderation.timeout",
+            "kick": "moderation.kick",
+            "ban": "moderation.ban",
+            "softban": "moderation.softban",
+        }
+        permission = action_permissions.get(payload.action)
+        if permission is None:
+            raise HTTPException(status_code=422, detail="Unsupported moderation action.")
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, (permission,),
+        )
+        if not permissions.get(permission, False):
+            raise HTTPException(status_code=403, detail=f"Missing Calypsa permission: {permission}.")
+        raw_target_id = payload.target_user_id
+        if (
+            not raw_target_id.isascii() or not raw_target_id.isdecimal()
+            or len(raw_target_id) > 19
+            or not 1 <= int(raw_target_id) <= 9_223_372_036_854_775_807
+        ):
+            raise HTTPException(status_code=422, detail="Enter a valid Discord member ID.")
+        target_user_id = int(raw_target_id)
+        if target_user_id == actor_id:
+            raise HTTPException(status_code=422, detail="You cannot moderate yourself.")
+        reason = payload.reason.strip()
+        if not reason or len(reason) > 1000:
+            raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
+        if payload.confirmation != "EXECUTE MODERATION":
+            raise HTTPException(status_code=422, detail="Type EXECUTE MODERATION to confirm this action.")
+        duration_seconds = payload.duration_seconds
+        if payload.action == "timeout":
+            if duration_seconds is None or not 1 <= duration_seconds <= 2_419_200:
+                raise HTTPException(status_code=422, detail="Timeout duration must be between 1 second and 28 days.")
+        elif duration_seconds is not None:
+            raise HTTPException(status_code=422, detail="Duration is supported only for timeout actions.")
+        try:
+            async with db.session() as session:
+                async with session.begin():
+                    job = await SchedulerService(session).enqueue(
+                        guild_id=guild_id,
+                        job_type="moderation_action",
+                        payload={
+                            "actor_id": actor_id,
+                            "target_user_id": target_user_id,
+                            "action": payload.action,
+                            "reason": reason,
+                            "duration_seconds": duration_seconds,
+                        },
+                        run_at=datetime.now(UTC),
+                        created_by=actor_id,
+                        max_attempts=1,
+                    )
+            return {
+                "job_id": int(job.id),
+                "status": str(job.status),
+                "action": payload.action,
+                "target_user_id": str(target_user_id),
+                "queued": True,
+            }
+        except SchedulerError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Moderation action could not be queued.") from None
 
     @app.get(
         "/api/v1/guilds/{guild_id}/moderation/cases/{case_number}/notes",

@@ -80,6 +80,11 @@ type Props = {
   canBypassMassban: boolean;
   canViewCaseNotes: boolean;
   canAddCaseNotes: boolean;
+  canModerateWarn: boolean;
+  canModerateTimeout: boolean;
+  canModerateKick: boolean;
+  canModerateBan: boolean;
+  canModerateSoftban: boolean;
 };
 
 async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
@@ -107,7 +112,8 @@ function formatDate(value: string | null): string {
 export default function DashboardOperations({
   guildId, canManageBackups, canManageAutomation, canSchedule,
   canRequestSchedule, canApproveSchedules, canRequestMassban,
-  canReviewMassban, canExecuteMassban, canBypassMassban, canViewCaseNotes, canAddCaseNotes
+  canReviewMassban, canExecuteMassban, canBypassMassban, canViewCaseNotes, canAddCaseNotes,
+  canModerateWarn, canModerateTimeout, canModerateKick, canModerateBan, canModerateSoftban
 }: Props) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -127,6 +133,11 @@ export default function DashboardOperations({
   const [caseNotes, setCaseNotes] = useState<{ id: number; author_user_id: string; note: string; created_at: string | null }[]>([]);
   const [caseNotesLoadedFor, setCaseNotesLoadedFor] = useState<number | null>(null);
   const [caseNoteDraft, setCaseNoteDraft] = useState("");
+  const [moderationTargetId, setModerationTargetId] = useState("");
+  const [moderationAction, setModerationAction] = useState<"warn" | "timeout" | "kick" | "ban" | "softban">(() => canModerateWarn ? "warn" : canModerateTimeout ? "timeout" : canModerateKick ? "kick" : canModerateBan ? "ban" : "softban");
+  const [moderationReason, setModerationReason] = useState("");
+  const [moderationDuration, setModerationDuration] = useState("3600");
+  const [moderationConfirmation, setModerationConfirmation] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [restoreAuthorization, setRestoreAuthorization] = useState<RestoreAuthorization | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
@@ -147,6 +158,7 @@ export default function DashboardOperations({
   const canViewAutomation = canManageAutomation || canSchedule || canRequestSchedule || canApproveSchedules;
   const canViewMassban = canRequestMassban || canReviewMassban;
   const canViewCaseNoteTools = canViewCaseNotes || canAddCaseNotes;
+  const canViewModerationActions = canModerateWarn || canModerateTimeout || canModerateKick || canModerateBan || canModerateSoftban;
 
   async function refreshOperations() {
     const generation = ++loadGeneration.current;
@@ -204,6 +216,11 @@ export default function DashboardOperations({
     setCaseNotes([]);
     setCaseNotesLoadedFor(null);
     setCaseNoteDraft("");
+    setModerationTargetId("");
+    setModerationAction(canModerateWarn ? "warn" : canModerateTimeout ? "timeout" : canModerateKick ? "kick" : canModerateBan ? "ban" : "softban");
+    setModerationReason("");
+    setModerationDuration("3600");
+    setModerationConfirmation("");
     setPreview(null);
     setRestoreAuthorization(null);
     setRestorePhrase("");
@@ -223,7 +240,7 @@ export default function DashboardOperations({
     if (open && !loaded) void refreshOperations();
     // The panel deliberately loads on demand to keep initial dashboard sign-in lightweight.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban]);
+  }, [open, loaded, guildId, canManageBackups, canViewAutomation, canViewMassban, canViewModerationActions]);
 
   async function createBackup() {
     const operationGuildId = guildId;
@@ -343,6 +360,74 @@ export default function DashboardOperations({
     } catch (reason) {
       if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
       setError(reason instanceof Error ? reason.message : "Scheduled message could not be created.");
+    } finally {
+      if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
+    }
+  }
+
+  async function queueModerationAction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const operationGuildId = guildId;
+    const operationGeneration = guildGeneration.current;
+    const target = moderationTargetId.trim();
+    if (!/^[0-9]{1,19}$/.test(target) || BigInt(target || "0") > 9223372036854775807n) {
+      setError("Enter a valid Discord member ID.");
+      return;
+    }
+    const permission = {
+      warn: canModerateWarn,
+      timeout: canModerateTimeout,
+      kick: canModerateKick,
+      ban: canModerateBan,
+      softban: canModerateSoftban
+    }[moderationAction];
+    if (!permission) {
+      setError("You do not have permission for this moderation action.");
+      return;
+    }
+    const duration = moderationAction === "timeout" ? Number(moderationDuration) : null;
+    if (moderationAction === "timeout" && (
+      !Number.isSafeInteger(duration) || duration === null || duration < 1 || duration > 2419200
+    )) {
+      setError("Timeout duration must be between 1 second and 28 days.");
+      return;
+    }
+    if (!moderationReason.trim() || moderationReason.trim().length > 1000) {
+      setError("Reason must contain 1–1,000 characters.");
+      return;
+    }
+    if (moderationConfirmation !== "EXECUTE MODERATION") {
+      setError("Type EXECUTE MODERATION to confirm this action.");
+      return;
+    }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await apiRequest<{ job_id:number; status:string; action:string; target_user_id:string; queued:boolean }>(
+        base + "/moderation/actions",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            target_user_id: target,
+            action: moderationAction,
+            reason: moderationReason.trim(),
+            confirmation: moderationConfirmation,
+            duration_seconds: duration
+          })
+        }
+      );
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setNotice(
+        `${result.action} for member ${result.target_user_id} was queued as job #${result.job_id}. `
+        + "The bot will recheck live membership, role hierarchy, Discord permissions and Calypsa RBAC before execution."
+      );
+      setModerationTargetId("");
+      setModerationReason("");
+      setModerationConfirmation("");
+      setLoaded(false);
+    } catch (reason) {
+      if (!isCurrentGuild(operationGuildId, operationGeneration)) return;
+      setError(reason instanceof Error ? reason.message : "Moderation action could not be queued.");
     } finally {
       if (isCurrentGuild(operationGuildId, operationGeneration)) setBusy(false);
     }
@@ -520,7 +605,7 @@ export default function DashboardOperations({
     && massbanReason.trim().length > 0 && massbanConfirmation === massbanConfirmationPhrase;
   if (
     !canManageBackups && !canViewAutomation && !canViewMassban
-    && !canViewCaseNoteTools
+    && !canViewCaseNoteTools && !canViewModerationActions
   ) return null;
 
   return (
@@ -666,6 +751,59 @@ export default function DashboardOperations({
                   ))}
                 </ul>
               ) : loaded && <p className="empty-state" role="status">No scheduled jobs are available for this account.</p>}
+            </section>
+          )}
+          {canViewModerationActions && (
+            <section className="operations-subpanel" aria-label="Live member moderation">
+              <div className="operations-subheading">
+                <div>
+                  <h3>Live member moderation</h3>
+                  <p>Queue one member action through the durable bot worker. The bot revalidates membership, hierarchy, Discord permissions, exemptions and Calypsa RBAC immediately before execution.</p>
+                </div>
+                <span className="guild-count">SINGLE MEMBER</span>
+              </div>
+              <form className="operations-form" onSubmit={event => void queueModerationAction(event)}>
+                <label>
+                  <span>Target Discord member ID</span>
+                  <input inputMode="numeric" maxLength={19} value={moderationTargetId}
+                    onChange={event => setModerationTargetId(event.target.value)} placeholder="Discord user ID" required />
+                </label>
+                <label>
+                  <span>Action</span>
+                  <select aria-label="Moderation action" value={moderationAction}
+                    onChange={event => {
+                      setModerationAction(event.target.value as typeof moderationAction);
+                      setModerationConfirmation("");
+                    }}>
+                    {canModerateWarn && <option value="warn">Warn</option>}
+                    {canModerateTimeout && <option value="timeout">Timeout</option>}
+                    {canModerateKick && <option value="kick">Kick</option>}
+                    {canModerateBan && <option value="ban">Ban</option>}
+                    {canModerateSoftban && <option value="softban">Softban</option>}
+                  </select>
+                </label>
+                {moderationAction === "timeout" && canModerateTimeout && (
+                  <label>
+                    <span>Timeout duration in seconds (1–2,419,200)</span>
+                    <input type="number" min={1} max={2419200} step={1}
+                      value={moderationDuration} onChange={event => setModerationDuration(event.target.value)} required />
+                  </label>
+                )}
+                <label className="operations-wide">
+                  <span>Public moderation reason (1–1,000 characters)</span>
+                  <textarea maxLength={1000} rows={3} value={moderationReason}
+                    onChange={event => setModerationReason(event.target.value)} required />
+                </label>
+                <label className="operations-wide">
+                  <span>Type EXECUTE MODERATION to queue this action</span>
+                  <input value={moderationConfirmation} autoComplete="off"
+                    onChange={event => setModerationConfirmation(event.target.value)} required />
+                </label>
+                <button type="submit" className="danger-button"
+                  disabled={busy || !moderationTargetId.trim() || !moderationReason.trim() || moderationConfirmation !== "EXECUTE MODERATION"}>
+                  {busy ? "Queueing…" : "Queue moderation action"}
+                </button>
+              </form>
             </section>
           )}
           {canViewMassban && (
