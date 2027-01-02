@@ -425,3 +425,141 @@ def test_dashboard_moderation_action_rejects_invalid_payloads_without_enqueue(mo
             response = client.post("/api/v1/guilds/100/moderation/actions", json=payload)
             assert response.status_code in {422}
     assert calls == []
+
+
+def test_dashboard_discord_role_create_queues_safe_role_action(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    captured = {}
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(id=89, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("roles.manage",)
+        return Database(), 42, {}, {"roles.manage": True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/discord-roles", json={
+            "name": "Community Helper",
+            "color_hex": "#5865F2",
+            "confirmation": "CREATE DISCORD ROLE",
+        })
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "job_id": 89, "status": "queued", "name": "Community Helper", "queued": True,
+    }
+    assert captured["guild_id"] == 100
+    assert captured["job_type"] == "role_action"
+    assert captured["payload"] == {
+        "action": "create", "actor_id": 42,
+        "name": "Community Helper", "color": 0x5865F2,
+    }
+    assert captured["created_by"] == 42
+    assert captured["max_attempts"] == 1
+    assert isinstance(captured["run_at"], datetime)
+    assert captured["run_at"].tzinfo is not None and captured["run_at"].utcoffset() is not None
+
+
+def test_dashboard_discord_role_create_denies_before_database_access():
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized Discord role creation must not open a DB session")
+            yield None
+
+    async def access(_request, guild_id, requested):
+        assert requested == ("roles.manage",)
+        return Database(), 42, {}, {}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/discord-roles", json={
+            "name": "Community Helper", "color_hex": "#5865F2",
+            "confirmation": "CREATE DISCORD ROLE",
+        })
+    assert response.status_code == 403
+    assert "roles.manage" in response.json()["detail"]
+
+
+def test_dashboard_discord_role_create_rejects_invalid_input_before_enqueue(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_operations import register_dashboard_operations_routes
+    from calypsa.scheduler import SchedulerService
+
+    calls = []
+
+    class Session:
+        @asynccontextmanager
+        async def begin(self):
+            yield self
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def enqueue(self, **kwargs):
+        calls.append(kwargs)
+        return SimpleNamespace(id=1, status="queued")
+
+    monkeypatch.setattr(SchedulerService, "enqueue", enqueue)
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"roles.manage": True}
+
+    app = FastAPI()
+    register_dashboard_operations_routes(app, access)
+    invalid = [
+        {"name": "", "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "x" * 101, "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "@everyone", "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "@here", "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "bad\nrole", "color_hex": "#5865F2", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "Community Helper", "color_hex": "blue", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "Community Helper", "color_hex": "#12345", "confirmation": "CREATE DISCORD ROLE"},
+        {"name": "Community Helper", "color_hex": "#5865F2", "confirmation": "confirm"},
+    ]
+    with TestClient(app) as client:
+        for payload in invalid:
+            response = client.post("/api/v1/guilds/100/discord-roles", json=payload)
+            assert response.status_code == 422
+    assert calls == []
