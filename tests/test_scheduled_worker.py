@@ -1128,15 +1128,17 @@ async def test_dashboard_moderation_worker_fetches_operator_and_target_when_memb
     from calypsa.moderation import ModerationService
     from calypsa.scheduled_worker import ScheduledJobWorker
 
-    actor = SimpleNamespace(id=42)
-    target = SimpleNamespace(id=123456789012345678)
+    actor = SimpleNamespace(id=42, source="fresh")
+    target = SimpleNamespace(id=123456789012345678, source="fresh")
+    stale_actor = SimpleNamespace(id=42, source="cached")
+    stale_target = SimpleNamespace(id=target.id, source="cached")
     fetched = []
 
     class Guild:
         owner_id = 900
 
-        def get_member(self, _user_id):
-            return None
+        def get_member(self, user_id):
+            return {42: stale_actor, target.id: stale_target}[user_id]
 
         async def fetch_member(self, user_id):
             fetched.append(user_id)
