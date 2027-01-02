@@ -1649,6 +1649,7 @@ it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "9"])(
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(screen.queryByRole("button", { name: "Load more cases" })).not.toBeInTheDocument();
@@ -1665,6 +1666,7 @@ it("safely treats a malformed moderation cases collection as empty when clearing
   vi.stubGlobal("fetch", fetchMock);
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("Load moderation cases to view this server’s history.")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Clear case filters" }));
   expect(await screen.findByText("No moderation cases match the selected filters.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Load more cases" })).toBeInTheDocument();
