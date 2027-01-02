@@ -51,10 +51,81 @@ const defaultProps = {
   canExecuteMassban: false,
   canBypassMassban: false,
   canViewCaseNotes: false,
-  canAddCaseNotes: false
+  canAddCaseNotes: false,
+  canModerateWarn: false,
+  canModerateTimeout: false,
+  canModerateKick: false,
+  canModerateBan: false,
+  canModerateSoftban: false
 };
 
 describe("DashboardOperations", () => {
+  it("queues one confirmed moderation action through the durable bot worker", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/moderation/actions")) {
+        return jsonResponse({
+          job_id: 88, status: "queued", action: "warn",
+          target_user_id: "123456789012345678", queued: true
+        }, 202);
+      }
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardOperations
+      {...defaultProps}
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canModerateWarn={true}
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByRole("region", { name: "Live member moderation" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Target Discord member ID"), {
+      target: { value: "123456789012345678" }
+    });
+    fireEvent.change(screen.getByLabelText("Action"), { target: { value: "warn" } });
+    fireEvent.change(screen.getByLabelText("Public moderation reason (1–1,000 characters)"), {
+      target: { value: "Repeated spam" }
+    });
+    fireEvent.change(screen.getByLabelText("Type EXECUTE MODERATION to queue this action"), {
+      target: { value: "EXECUTE MODERATION" }
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Queue moderation action" }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/moderation/actions",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({
+          target_user_id: "123456789012345678",
+          action: "warn",
+          reason: "Repeated spam",
+          confirmation: "EXECUTE MODERATION",
+          duration_seconds: null
+        })
+      })
+    ));
+    expect(await screen.findByText(/queued as job #88/)).toBeInTheDocument();
+  });
+
+  it("defaults the moderation form to the first action the operator can use", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})));
+    render(<DashboardOperations
+      {...defaultProps}
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canModerateWarn={false}
+      canModerateTimeout={true}
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByLabelText("Action")).toHaveValue("timeout");
+    expect(screen.getByLabelText("Timeout duration in seconds (1–2,419,200)")).toHaveValue(3600);
+  });
+
   it("clears the previous server's operations and reloads after a guild switch", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
