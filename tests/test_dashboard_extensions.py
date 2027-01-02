@@ -808,7 +808,8 @@ def test_dashboard_ticket_panel_page_endpoint_rejects_invalid_query(query):
     class Database:
         @asynccontextmanager
         async def session(self):
-            yield object()
+            raise AssertionError("invalid pagination parameters must be rejected before DB access")
+            yield None
 
     async def access(_request, _guild_id, _requested):
         return Database(), 42, {}, {"community.manage": True}
