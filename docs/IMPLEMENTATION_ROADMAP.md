@@ -7307,6 +7307,20 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] API, Dashboard sign-in and Bot runtime verifiers passed; Railway production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 
 
+### Part 781 — Dashboard persistent ticket-panel deactivation (implementation and CI complete; production rollout pending)
+
+- [x] Add the guild-scoped `DELETE /api/v1/guilds/{guild_id}/community/ticket-panels/{panel_id}` endpoint with `community.manage` checked before database access.
+- [x] Persist the inactive state first through the existing `CommunityWorkflowService`; retain both the database panel record and Discord message.
+- [x] Best-effort disable the exact persistent button custom ID on the original Discord message. The existing component handler remains database-authoritative if Discord denies, rate-limits or cannot complete the edit.
+- [x] Record the existing metadata-only `ticket_panel_deactivated` audit event and include whether Discord message editing succeeded.
+- [x] Add an active-only Dashboard action, stale-request invalidation, reload after mutation and clear feedback when the retained Discord message cannot be updated.
+- [x] Add API tests for guild scope, permission-before-DB, component payload, audit metadata and Discord failure statuses; add a Dashboard test for post-action refresh and warning state.
+- [x] PR CI #53294565203 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,661 tests (44 environment-gated skips), PostgreSQL restore integration passed, Dashboard suite passed 149 tests/build, security-quality and container builds passed.
+- [x] Gemini advisory review completed; its two observations were checked against the exact helper signature and `AuditLogService.record()` commit behavior and required no code change. Free Nemotron review is being re-run independently.
+- [ ] Merge PR #385 after final review/CI; deploy and verify Bot/API/Dashboard on Railway production; update final deployment IDs and runtime evidence.
+- [x] No ticket/panel/message deletion, transcript exposure, schema migration, data reset, unrelated infrastructure/billing change or paid agent dispatch.
+
+
 ### Part 780 — Dashboard ticket-panel pagination and status filters (completed 2027-01-02)
 
 - [x] Add the `community.manage`-protected `GET /api/v1/guilds/{guild_id}/community/ticket-panels` page endpoint backed by `CommunityWorkflowService.list_ticket_panels_page`; validate limit 1–25, page 1–1000 and `all`/`active`/`inactive` status values.
