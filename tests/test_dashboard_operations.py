@@ -414,7 +414,7 @@ def test_dashboard_moderation_action_rejects_invalid_payloads_without_enqueue(mo
         {**valid, "target_user_id": "42"},
         {**valid, "action": "massban"},
         {**valid, "reason": "   "},
-        {**valid, "reason": "Bad\\nreason"},
+        {**valid, "reason": "Bad\nreason"},
         {**valid, "confirmation": "confirm"},
         {**valid, "action": "timeout", "duration_seconds": None},
         {**valid, "action": "timeout", "duration_seconds": 0},
