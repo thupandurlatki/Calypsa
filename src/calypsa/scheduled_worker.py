@@ -180,6 +180,7 @@ class ScheduledJobWorker:
             or type(target_id) is not int or target_id <= 0
             or not isinstance(action, str) or action not in {"warn", "timeout", "kick", "ban", "softban"}
             or not isinstance(reason, str) or not reason.strip() or len(reason) > 1000
+            or any(ord(character) < 32 or ord(character) == 127 for character in reason)
             or (duration_seconds is not None and (type(duration_seconds) is not int or not 1 <= duration_seconds <= 2_419_200))
             or (action == "timeout") != (duration_seconds is not None)
         ):
