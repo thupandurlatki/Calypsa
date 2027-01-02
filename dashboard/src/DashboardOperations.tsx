@@ -450,8 +450,8 @@ export default function DashboardOperations({
       return;
     }
     const reason = discordRoleAssignmentReason.trim();
-    if (!reason || reason.length > 1000) {
-      setError("Reason must contain 1–1,000 characters.");
+    if (!reason || reason.length > 1000 || /[\\x00-\\x1f\\x7f]/.test(reason)) {
+      setError("Reason must contain 1–1,000 printable characters.");
       return;
     }
     const phrase = discordRoleAssignmentAction === "assign"
