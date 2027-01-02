@@ -1192,7 +1192,9 @@ async def test_dashboard_moderation_worker_fails_closed_when_target_left_server(
         def get_member(self, user_id):
             return actor if user_id == 42 else None
 
-        async def fetch_member(self, _user_id):
+        async def fetch_member(self, user_id):
+            if user_id == 42:
+                return actor
             raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "missing")
 
     class Bot:
