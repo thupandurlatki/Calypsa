@@ -121,6 +121,7 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByLabelText("Welcome channel ID")).toHaveValue("300");
     expect(await screen.findByText("Member 400")).toBeInTheDocument();
+    expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open panel message" })).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
