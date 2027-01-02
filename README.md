@@ -2822,4 +2822,4 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Fixed a missed Part 775/776 ingress path: clearing moderation filters previously assigned the API's `next_cursor` directly to Dashboard state, bypassing the shared positive-safe-integer cursor validator.
 - The clear-filter response now normalizes its cursor and defensively treats malformed `cases` as an empty list. The same release also guards malformed `events` collections from initial workspace, audit-filter and clear-filter responses so bad API shapes cannot crash history rendering.
 - Added regressions for negative, fractional, unsafe-integer and string cursors, plus a malformed cases collection.
-- Implementation is in PR #374. The README Phase 16 release marker intentionally remains at Part 776 until PR CI, merge, production deployment and runtime verification are complete.
+- Part 777 is complete: PR #374 and its release-closeout PR #376 are merged, all 7 CI jobs passed on both implementation and post-merge runs, and the production Bot/API/Dashboard deployments plus runtime verifiers passed. The Phase 16 production release marker advances through Part 777.
