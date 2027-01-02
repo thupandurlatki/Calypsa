@@ -800,3 +800,9 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway production app commit `75139090292e409e2eb510de82ee69d81c9d798d`: Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. API readiness HTTP 200/database connected in 751 ms; Dashboard sign-in entry point visible; Bot zero Python traceback matches over 60 seconds.
 - Final environment: 4/4 services online, one replica each, zero warnings/criticals/recent failures, no pending deployments. No schema/data/migration, secrets/variables, billing, service/volume or infrastructure changes; no deletion or paid agent dispatch.
 - Part 775 verification follow-up issue #370 closed as completed with its original CI/deployment evidence. README Phase 16 release marker advances through Part 777.
+
+
+## Part 777 README consistency follow-up (2027-01-02)
+- Corrected a stale final README paragraph that still claimed the Phase 16 release marker was at Part 776, despite the authoritative top-level status, release checklist and Part 777 production closeout all advancing it through Part 777.
+- Documentation-only reconciliation; no application, Dashboard/API contract, schema/data, secrets, billing or infrastructure changes. Production remains on `main` commit `2d3662577b1a216b7038195af9c4f1c1bdfe7127`.
+- Latest Part 777 production verifiers remain VERIFIED: Bot `97615820-fdfa-4a93-8c1d-edbbaf532621` (0 traceback matches/60s), API `27dda043-12c8-40d5-a0e8-7f66aee44a74` (HTTP 200/database connected, 710 ms), Dashboard `4b6a7862-ee3e-497b-9bc5-40f4109eaafe` (Discord sign-in entry point visible). PostgreSQL unchanged; no deletion or paid agent dispatch.
