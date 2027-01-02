@@ -1669,6 +1669,6 @@ async def test_dashboard_moderation_worker_rejects_control_characters_before_dis
             "actor_id": 42,
             "target_user_id": 123,
             "action": "warn",
-            "reason": "Bad\\nreason",
+            "reason": "Bad\nreason",
             "duration_seconds": None,
         }, 99)
