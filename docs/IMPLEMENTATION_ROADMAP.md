@@ -7442,7 +7442,12 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Replace manual role-ID entry with name search plus accessible native select displaying name, color and position; submit only the selected ID to the existing durable assignment/revocation endpoint.
 - [x] Isolate catalog loading, empty and failure states from backups, scheduled jobs and other operations; clarify no-match results.
 - [x] Add frontend regression coverage for catalog loading, search/selected-ID payload and catalog failure.
-- [ ] Add/confirm stale-guild response regression and complete full CI/advisory review; resolve actionable findings.
-- [ ] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
-- [ ] Close out issue, README, release checklist and agent handoff with verified production evidence.
+- [x] Add/confirm stale-guild response regression and complete full CI/advisory review; resolve actionable findings.
+- [x] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
+- [x] Close out issue, README, release checklist and agent handoff with verified production evidence.
 - [ ] No new write route, bulk assignment, role deletion, permission/position editing, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+- [x] Add/confirm stale-guild response regression; full CI 7/7 and Gemini advisory review passed with no actionable findings.
+- [x] PR #406 merged as 28e0ce9332138113e82885c76895cfb192a30f6b; PR CI #53319501599 and post-merge CI #53319741303 passed all 7 jobs.
+- [x] Railway production: Bot e43490e5-7859-4528-851d-1fb93fedfbb9 (0 traceback matches/60s), API 726ec650-fa01-44dc-9aba-c1aa94ac37c4 (/health/ready HTTP 200, DB connected), Dashboard 36670458-4530-4b23-a349-ffee8445ea7f (public landing/sign-in verifier passed). All 4 services online; no warnings, failures or pending work; PostgreSQL unchanged.
+- [x] Close issue #405 and update README, release checklist and agent handoff with verified production evidence.
+- [x] No new write route, bulk assignment, role deletion, permission/position editing, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
