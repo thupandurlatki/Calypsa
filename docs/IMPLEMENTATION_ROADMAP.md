@@ -7307,9 +7307,14 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] API, Dashboard sign-in and Bot runtime verifiers passed; Railway production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 
 
-### Part 780 — Dashboard ticket-panel pagination and status filters (in progress)
+### Part 780 — Dashboard ticket-panel pagination and status filters (completed 2027-01-02)
 
-- Add a dedicated `community.manage`-protected API page endpoint backed by `CommunityWorkflowService.list_ticket_panels_page`; validate bounded `limit`, positive bounded `page`, and `all`/`active`/`inactive` status values.
-- Extend Extended Management with previous/next controls and activation-state filtering while preserving guild isolation and stale-request guards.
-- Keep the endpoint read-only and metadata-only; do not expose transcripts or change publish/deactivate lifecycle.
-- Acceptance requires API query/RBAC/metadata tests, Dashboard page/filter/navigation tests, synchronized API/feature docs, full CI, merge and Railway production runtime verification.
+- [x] Add the `community.manage`-protected API page endpoint backed by `CommunityWorkflowService.list_ticket_panels_page`; validate `limit` 1–25, `page` 1–1000, and `all`/`active`/`inactive` status values before DB access.
+- [x] Extend Extended Management with authoritative first-page loading, Previous/Next controls, activation-state filtering, stale-request protection and loading/error/empty/malformed-response handling.
+- [x] Keep the endpoint read-only and metadata-only; no transcripts, ticket lifecycle mutations, schema changes or migrations.
+- [x] API tests cover bounded metadata, page arguments, valid empty pages, invalid queries and permission denial; Dashboard tests cover initial load, paging, filters, malformed response and empty state.
+- [x] PR #382 merged as `0874130b4bad617bfc7953bed5ae221e4f1385af`; PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs each. Gemini advisory review found no actionable findings.
+- [x] Deploy Bot `33108e91-1aa6-4716-aa60-3859f1591218`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c`; PostgreSQL unchanged.
+- [x] Runtime verifiers: Bot `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1` (0 tracebacks/60s), API `12120e18-18dd-4f33-b978-7e088351c347` (ready 200/database connected), Dashboard `19fbd167-5564-4317-bb18-56ec2ca25221` (Discord sign-in action visible). Railway 4/4 online, no warnings/criticals/recent failures, no pending work.
+- [x] Update README release marker, API/feature documentation, release checklist and shared agent handoff.
+- [x] No deletions, destructive DB operations, paid Railway agents/VMs/automation, or billing/infrastructure changes.
