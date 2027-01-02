@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 775 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 776 implemented.**
 
-Parts 767–775 are merged and CI-verified; Parts 767–775 are deployed to Railway production. The current production application source is `bcbf712a252b6d85dc674a22ed4367f77877af36`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication and Part 775's cursor-progress guard are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 775 because the production checklist through Part 775 is complete.
+Parts 767–776 are merged and CI-verified; Parts 767–776 are deployed to Railway production. The current production application source is `59178665e917fe27cb20bc963d020121a83c14c9`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, and Part 776's shared audit/moderation cursor validation are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 776 because the production checklist through Part 776 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2815,3 +2815,11 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Validate workspace, audit filter/clear, and appended-page cursor metadata; stop pagination for invalid, equal or increasing cursors.
 - Add regressions for malformed initial audit cursors and repeated cursors on appended audit pages.
 - No API/schema/data/RBAC/command/infrastructure changes; release gates remain pending CI and production verification.
+
+
+### Part 776 — Audit-history pagination cursor validation
+
+- Dashboard audit history accepts only positive safe-integer cursors from workspace, filter, clear-filter and appended-page responses.
+- Appended pages must return a strictly decreasing cursor; invalid, repeated or increasing cursors stop pagination while retaining loaded events and stable-ID deduplication.
+- The shared cursor normalizer is also used by moderation history (Part 775).
+- PR and post-merge CI passed 7/7 jobs; Python 3.11–3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard 139 tests/build, security-quality and container builds. Railway Bot/API/Dashboard deployments and runtime verifiers passed; PostgreSQL unchanged.
