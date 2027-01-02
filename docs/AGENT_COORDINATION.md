@@ -839,3 +839,11 @@ No data, backups, branches, services or database records deleted.
 - Added tests for negative, fractional, unsafe-integer and string cursor values, and malformed case collection. Initial test run exposed a workspace-load timing assumption; updated tests now wait for the moderation empty-state before clicking Clear filters. Await final CI.
 - README Phase 16 marker remains Part 776 until PR/post-merge CI and Railway deployment/runtime checks pass.
 - No schema/data/deletion/secrets/billing/infrastructure changes; no paid agent dispatch.
+
+
+## Part 777 — production release closeout (2027-01-02)
+- Part 777 PR #374 merged as `75139090292e409e2eb510de82ee69d81c9d798d`. Shared cursor validation now covers moderation clear-filter response; malformed moderation `cases` and audit `events` collections from workspace/filter/clear paths are normalized to arrays.
+- PR CI #53239926996 and post-merge CI #53240198118 passed 7/7 jobs. Python 3.11–3.13 each passed 1,641 tests/44 skipped; PostgreSQL restore integration, Dashboard 147 tests/build, security-quality and container builds passed. Gemini/Nemotron final reviews found no actionable findings.
+- Railway Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da` deployed successfully on app commit `75139090292e409e2eb510de82ee69d81c9d798d`. API ready/database connected (HTTP 200, 751 ms); Dashboard Discord sign-in entry visible; Bot zero traceback matches/60s.
+- PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, one replica each, zero warnings/criticals/recent failures, no pending deployment work.
+- Issue #370 (Part 775 verification follow-up) closed as completed. README Phase 16 marker advances through Part 777. No schema/data/deletion/secrets/billing/infrastructure changes or paid agent dispatch.
