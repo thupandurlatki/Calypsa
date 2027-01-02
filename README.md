@@ -2896,3 +2896,10 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Dashboard offers member ID, action, reason, timeout duration and exact `EXECUTE MODERATION` confirmation. It queues the job only; no Discord request is made from the API.
 - The bot worker revalidates operator/target membership, Calypsa RBAC, Discord permissions, role hierarchy and moderation exemptions at execution; existing audit/case and ambiguous-outcome protections remain in force.
 - Prefix/slash moderation commands remain unchanged. PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR and post-merge CI passed 7/7, Gemini review found no actionable findings, and Bot/API/Dashboard deployments all passed Railway runtime verifiers.
+
+### Part 787 — Safe Discord role creation from Extended Management (implementation in progress)
+
+- Adds a roles.manage-protected API to queue a single durable role_action job; the API never calls Discord.
+- Dashboard accepts only a role name, optional #RRGGBB colour and exact CREATE DISCORD ROLE confirmation. The worker re-fetches the operator/bot/current role list, rechecks RBAC and Discord Manage Roles, rejects duplicate names and creates a role with no permissions, no hoist and mentionability disabled.
+- Records a metadata-only discord_role_created audit event. No role deletion, manual member assignment, elevated permission bitfields or role positioning is exposed; existing prefix/slash and role-panel workflows remain unchanged.
+- CI, advisory review, merge and Railway production verification pending. No schema migration, data reset, deletion or paid agent/billing/infrastructure change.
