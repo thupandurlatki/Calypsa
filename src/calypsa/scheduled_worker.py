@@ -188,9 +188,8 @@ class ScheduledJobWorker:
             raise SchedulerError("The target server is no longer available to Calypsa.")
 
         async def current_member(user_id: int, label: str) -> discord.Member:
-            member = guild.get_member(user_id)
-            if member is not None:
-                return member
+            # Always fetch from Discord instead of trusting a possibly stale gateway cache:
+            # role hierarchy, permission flags and guild membership must be current at execution.
             try:
                 return await guild.fetch_member(user_id)
             except discord.NotFound:
