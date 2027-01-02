@@ -180,6 +180,10 @@ class ReactionPanelPayload(_StrictPayload):
     options: list[ReactionPanelOptionPayload]
 
 
+class TicketPanelPublishPayload(_StrictPayload):
+    channel_id: StrictStr
+
+
 class TemporaryRolePayload(_StrictPayload):
     user_id: StrictStr
     role_id: StrictStr
@@ -1043,6 +1047,165 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             settings, suggestions, reports, polls, giveaways, tickets, afk,
             invite_attributions, invite_leaderboard, ticket_panels,
         )
+
+    @app.post("/api/v1/guilds/{guild_id}/community/ticket-panels", status_code=201, tags=["dashboard"])
+    async def dashboard_publish_ticket_panel(
+        guild_id: int, payload: TicketPanelPublishPayload, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        channel_id = _snowflake(payload.channel_id, "Ticket panel channel")
+        assert channel_id is not None
+        try:
+            async with db.session() as session:
+                settings = await CommunityWorkflowService(session).ticket_settings(guild_id)
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Ticket configuration could not be loaded.") from None
+        if settings is None or settings.category_id is None or settings.staff_role_id is None:
+            raise HTTPException(status_code=422, detail="Tickets are not configured. Run ticket setup before publishing a panel.")
+        try:
+            guild_channels = await _discord_api_request("GET", f"/guilds/{guild_id}/channels")
+        except HTTPException:
+            raise
+        if not isinstance(guild_channels, list):
+            raise HTTPException(status_code=502, detail="Discord returned an invalid server channel list.")
+        selected_channel = next(
+            (item for item in guild_channels if isinstance(item, dict) and str(item.get("id")) == str(channel_id)),
+            None,
+        )
+        if selected_channel is None or selected_channel.get("type") != 0:
+            raise HTTPException(status_code=422, detail="Choose a text channel from this server.")
+        category = next(
+            (item for item in guild_channels
+             if isinstance(item, dict) and str(item.get("id")) == str(settings.category_id)),
+            None,
+        )
+        if category is None or category.get("type") != 4:
+            raise HTTPException(status_code=422, detail="The configured ticket category is unavailable. Run ticket setup again.")
+
+        # The placeholder is deliberately inert. This Discord POST is never retried:
+        # a timeout can leave an unbound message, so the user must inspect the channel.
+        try:
+            message = await _discord_api_request(
+                "POST", f"/channels/{channel_id}/messages",
+                payload={
+                    "embeds": [{
+                        "title": "Need help? Open a support ticket",
+                        "description": (
+                            "Press the button below to create a private support channel. "
+                            "It is visible to you, configured support staff and Calypsa. "
+                            "Server administrators may also access it through Discord's Administrator permission."
+                        ),
+                        "color": 5793266,
+                        "footer": {"text": "Powered by Calypsa"},
+                    }],
+                    "allowed_mentions": {"parse": []},
+                },
+            )
+        except HTTPException as exc:
+            if exc.status_code in {502, 503}:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Discord's response to publishing was uncertain. Check the selected channel before trying again; Calypsa never retries this message automatically.",
+                ) from None
+            raise
+        if not isinstance(message, dict) or not isinstance(message.get("id"), str) or not message["id"].isascii() or not message["id"].isdecimal():
+            raise HTTPException(
+                status_code=502,
+                detail="Discord may have posted an inert placeholder, but returned no valid message ID. Check the channel before trying again.",
+            )
+        message_id = _snowflake(message["id"], "Ticket panel message")
+        assert message_id is not None
+        try:
+            async with db.session() as session:
+                panel = await CommunityWorkflowService(session).create_ticket_panel(
+                    guild_id, channel_id, message_id, actor_id,
+                )
+                panel_id = int(panel.id)
+        except (ValueError, SQLAlchemyError):
+            log.exception("Could not persist Dashboard ticket-panel placeholder in guild %s.", guild_id)
+            raise HTTPException(
+                status_code=503,
+                detail="An inert Discord placeholder was posted but could not be registered. Inspect the channel before attempting another publish.",
+            ) from None
+
+        try:
+            await _discord_api_request(
+                "PATCH", f"/channels/{channel_id}/messages/{message_id}",
+                payload={"components": [{
+                    "type": 1,
+                    "components": [{
+                        "type": 2,
+                        "style": 1,
+                        "label": "Open a ticket",
+                        "emoji": {"name": "🎫"},
+                        "custom_id": f"calypsa_ticket_open:{panel_id}",
+                    }],
+                }]},
+            )
+        except Exception:
+            # The persisted row remains inactive, so the component handler rejects
+            # the button even if Discord accepted the edit before a transport failure.
+            log.exception("Could not activate Dashboard ticket panel %s; leaving it inactive.", panel_id)
+            try:
+                await _discord_api_request(
+                    "PATCH", f"/channels/{channel_id}/messages/{message_id}",
+                    payload={"components": []},
+                )
+            except Exception:
+                log.exception("Could not leave failed ticket panel %s without components.", panel_id)
+            try:
+                async with db.session() as session:
+                    await AuditLogService(session).record(
+                        guild_id, "ticket_panel_publish_failed", actor_id=actor_id,
+                        channel_id=channel_id, resource_type="community_ticket_panel",
+                        resource_id=panel_id,
+                        details={"panel_id": panel_id, "stage": "discord_activation"},
+                    )
+            except Exception:
+                log.exception("Could not audit failed Dashboard ticket-panel activation %s.", panel_id)
+            raise HTTPException(
+                status_code=503,
+                detail=f"Ticket panel #{panel_id} was saved but remains inactive. The placeholder and record were retained; inspect the channel before retrying.",
+            ) from None
+
+        try:
+            async with db.session() as session:
+                activated = await CommunityWorkflowService(session).activate_ticket_panel(panel_id, guild_id)
+        except Exception:
+            log.exception("Could not persist activation for Dashboard ticket panel %s.", panel_id)
+            activated = False
+        if not activated:
+            try:
+                await _discord_api_request(
+                    "PATCH", f"/channels/{channel_id}/messages/{message_id}",
+                    payload={"components": []},
+                )
+            except Exception:
+                log.exception("Could not remove components from unactivated ticket panel %s.", panel_id)
+            raise HTTPException(
+                status_code=503,
+                detail=f"Ticket panel #{panel_id} was saved but could not be activated. Its record and message were retained.",
+            )
+        try:
+            async with db.session() as session:
+                await AuditLogService(session).record(
+                    guild_id, "ticket_panel_published", actor_id=actor_id,
+                    channel_id=channel_id, resource_type="community_ticket_panel",
+                    resource_id=panel_id,
+                    details={"panel_id": panel_id, "message_id": message_id},
+                )
+        except Exception:
+            log.exception("Could not write the Dashboard ticket-panel publication audit event for panel %s.", panel_id)
+        return {
+            "panel_id": panel_id,
+            "channel_id": str(channel_id),
+            "message_id": str(message_id),
+            "is_active": True,
+        }
 
     @app.get("/api/v1/guilds/{guild_id}/community/ticket-panels", tags=["dashboard"])
     async def dashboard_community_ticket_panels(guild_id: int, request: Request) -> dict[str, object]:
