@@ -2138,6 +2138,9 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add API endpoint tests for metadata, pagination arguments, invalid query values and permission denial.
 - [x] Add Dashboard Previous/Next controls, status filter, stale-request guard and loading/error/empty handling.
 - [x] Add Dashboard tests for first-page loading, next/previous navigation, status-filter reset, empty results and malformed page payloads; wait for authoritative page metadata before enabling Next.
-- [ ] Pass PR CI and advisory reviews; resolve actionable findings.
-- [ ] Merge to `main`, confirm post-merge CI, deploy API/Dashboard/Bot and verify runtime health.
-- [ ] Update README release marker, roadmap, release checklist and shared agent handoff with final production evidence.
+- [x] PR CI #53293285548 passed 7/7 jobs; post-merge CI #53293508473 passed 7/7 jobs. Gemini advisory review found no actionable findings; the Nemotron workflow completed but its generated comment was incomplete and is not treated as a clean sign-off.
+- [x] PR #382 merged to `main` as `0874130b4bad617bfc7953bed5ae221e4f1385af`; issue #381 closed.
+- [x] Railway Bot `33108e91-1aa6-4716-aa60-3859f1591218`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c` deployed successfully; PostgreSQL unchanged.
+- [x] Runtime verifiers passed: Bot 0 traceback matches over 60 seconds; API private `/health/ready` HTTP 200/database connected (768 ms); Dashboard browser saw `Connect your Discord account` and `Continue with Discord`.
+- [x] Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] README Phase 16 production marker, roadmap, release checklist and shared agent handoff updated through Part 780.
