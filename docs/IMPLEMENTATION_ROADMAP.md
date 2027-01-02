@@ -7421,3 +7421,18 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
 - [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
 - [ ] No role deletion, manual member assignment, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+### Part 788 — Dashboard single-member Discord role assignment and revocation (implementation in progress)
+- [x] Add strict guild-scoped API to queue one assign/revoke action under roles.manage before DB access.
+- [x] Validate canonical ASCII member/role snowflakes, action-specific typed confirmation, bounded reason and no extra payload fields.
+- [x] Queue one existing role_action external-effect job with max_attempts=1; API never calls Discord.
+- [x] Worker re-fetches actor, target, bot and roles; rechecks RBAC, Discord Manage Roles, live role hierarchy and target constraints; serializes same-guild role changes and rechecks live state under lock.
+- [x] Add one-role assignment/revocation with metadata-only audit events and idempotent no-op behavior; uncertain Discord outcomes remain delivery_unknown and are never replayed.
+- [x] Add Dashboard form, action-specific confirmation and guild-switch-safe response handling.
+- [x] Add API, worker and UI regressions; update API and feature-map docs.
+- [ ] Complete full CI and independent advisory review; resolve actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Verify Bot/API/Dashboard runtime and user-visible Dashboard role controls.
+- [ ] Update README release marker, release checklist, shared memory and coordination with production evidence.
+- [ ] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
