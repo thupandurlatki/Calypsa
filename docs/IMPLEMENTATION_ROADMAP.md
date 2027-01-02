@@ -7289,7 +7289,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 ### Part 777 — Moderation clear-filter cursor normalization
 - [x] Reuse `normalizeHistoryCursor()` when moderation filters are cleared; do not store unvalidated API cursor values.
-- [x] Defensively normalize the clear-filter `cases` payload to an array, matching the normal load path.
+- [x] Defensively normalize clear-filter `cases` and initial/filter/clear audit `events` payloads to arrays, preventing malformed API shapes from crashing Dashboard history rendering.
 - [x] Add regressions for negative, fractional, unsafe-integer and string cursors, and malformed/non-array case collections.
 - [ ] PR CI, merge and production rollout/runtime verification.
 - [ ] After production verification, advance README Phase 16 marker and close release follow-up issues.
