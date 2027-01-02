@@ -184,10 +184,22 @@ class ScheduledJobWorker:
         ):
             raise SchedulerError("Dashboard moderation action payload is invalid.")
         guild = self.bot.get_guild(guild_id)
-        actor = guild.get_member(actor_id) if guild else None
-        target = guild.get_member(target_id) if guild else None
-        if guild is None or actor is None or target is None:
-            raise SchedulerError("The dashboard operator or target member is no longer in this server.")
+        if guild is None:
+            raise SchedulerError("The target server is no longer available to Calypsa.")
+
+        async def current_member(user_id: int, label: str) -> discord.Member:
+            member = guild.get_member(user_id)
+            if member is not None:
+                return member
+            try:
+                return await guild.fetch_member(user_id)
+            except discord.NotFound:
+                raise SchedulerError(f"The dashboard {label} is no longer in this server.") from None
+            except discord.HTTPException:
+                raise SchedulerError(f"Calypsa could not verify the dashboard {label}'s current server membership.") from None
+
+        actor = await current_member(actor_id, "operator")
+        target = await current_member(target_id, "target member")
         async with self.database.session() as session:
             case = await ModerationService(session).execute(
                 guild, actor, target, action, reason.strip(),
