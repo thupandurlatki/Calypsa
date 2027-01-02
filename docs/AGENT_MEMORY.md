@@ -829,7 +829,7 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 
 ## Part 780 implementation handoff (2027-01-02)
 - Issue #381 / PR pending / branch `feat/part-780-dashboard-ticket-panel-pagination`.
-- Scope: add a read-only `community.manage`-protected paginated API endpoint using `CommunityService.list_ticket_panels_page`, plus Dashboard Previous/Next controls and `all`/`active`/`inactive` filtering.
+- Scope: add a read-only `community.manage`-protected paginated API endpoint using `CommunityWorkflowService.list_ticket_panels_page`, plus Dashboard Previous/Next controls and `all`/`active`/`inactive` filtering.
 - API response is metadata-only and bounded (limit 1–25, page 1–1000); existing service provides guild isolation, newest-first ordering and `has_more` lookahead. No schema migration or ticket lifecycle mutation.
 - API and Dashboard tests are being added. Do not advance README Phase 16 marker beyond Part 779 until CI, merge, Railway deployment and runtime checks all pass.
 - No deletions, destructive DB operations, paid Railway agents, VMs or automation.
