@@ -1539,7 +1539,7 @@ async def test_dashboard_member_role_worker_rejects_hierarchy_and_managed_roles(
         def __ge__(self, other):
             return self.position >= other.position
 
-    selected = FakeRole(234, 60)
+    selected = FakeRole(234, 45)
     actor = SimpleNamespace(id=42, guild_permissions=SimpleNamespace(manage_roles=True), top_role=FakeRole(240, 40))
     bot_member = SimpleNamespace(id=999, guild_permissions=SimpleNamespace(manage_roles=True), top_role=FakeRole(250, 50))
     target = SimpleNamespace(id=123, roles=[])
@@ -1569,7 +1569,7 @@ async def test_dashboard_member_role_worker_rejects_hierarchy_and_managed_roles(
 
     monkeypatch.setattr(RBACService, "check", allowed)
     worker = ScheduledJobWorker(Bot(), Database())
-    with pytest.raises(SchedulerError, match="safely manageable"):
+    with pytest.raises(SchedulerError, match="at or above your highest role"):
         await worker._execute_role_action(100, {
             "action": "assign_member", "actor_id": 42,
             "target_user_id": 123, "role_id": 234, "reason": "Test",
