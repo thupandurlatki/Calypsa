@@ -2393,6 +2393,10 @@ def create_app(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "moderation.softban",
                 )
+                can_manage_discord_roles = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "roles.manage",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -2411,6 +2415,7 @@ def create_app(
             "can_moderate_kick": can_moderate_kick,
             "can_moderate_ban": can_moderate_ban,
             "can_moderate_softban": can_moderate_softban,
+            "can_manage_discord_roles": can_manage_discord_roles,
         }
 
     @app.post(
