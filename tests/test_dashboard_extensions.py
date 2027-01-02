@@ -737,7 +737,7 @@ def test_dashboard_ticket_panel_page_endpoint_returns_bounded_metadata(monkeypat
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from calypsa.community import CommunityService
+    from calypsa.community_workflows import CommunityWorkflowService
     from calypsa.dashboard_extensions import register_dashboard_extension_routes
 
     captured = {}
@@ -751,7 +751,7 @@ def test_dashboard_ticket_panel_page_endpoint_returns_bounded_metadata(monkeypat
         captured.update(guild_id=guild_id, limit=limit, page=page, status=status)
         return [panel], True
 
-    monkeypatch.setattr(CommunityService, "list_ticket_panels_page", page)
+    monkeypatch.setattr(CommunityWorkflowService, "list_ticket_panels_page", page)
 
     class Session:
         pass
