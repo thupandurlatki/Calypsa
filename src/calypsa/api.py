@@ -2209,21 +2209,6 @@ def create_app(
                 can_add_case_notes = await check_dashboard_permission(
                     session, guild_id, user_id, owner, "moderation.case.note",
                 )
-                can_moderate_warn = await check_dashboard_permission(
-                    session, guild_id, user_id, owner, "moderation.warn",
-                )
-                can_moderate_timeout = await check_dashboard_permission(
-                    session, guild_id, user_id, owner, "moderation.timeout",
-                )
-                can_moderate_kick = await check_dashboard_permission(
-                    session, guild_id, user_id, owner, "moderation.kick",
-                )
-                can_moderate_ban = await check_dashboard_permission(
-                    session, guild_id, user_id, owner, "moderation.ban",
-                )
-                can_moderate_softban = await check_dashboard_permission(
-                    session, guild_id, user_id, owner, "moderation.softban",
-                )
                 base_settings = await session.get(GuildSettings, guild_id)
                 security_row = await session.get(GuildSecuritySettings, guild_id) if can_manage_settings else None
                 automod_row = await session.get(GuildAutoModSettings, guild_id) if can_manage_automod else None
@@ -2335,11 +2320,6 @@ def create_app(
             "can_bypass_massban": can_bypass_massban,
             "can_view_case_notes": can_view_case_notes,
             "can_add_case_notes": can_add_case_notes,
-            "can_moderate_warn": can_moderate_warn,
-            "can_moderate_timeout": can_moderate_timeout,
-            "can_moderate_kick": can_moderate_kick,
-            "can_moderate_ban": can_moderate_ban,
-            "can_moderate_softban": can_moderate_softban,
             "roles": roles,
             "permission_catalog": list(RBAC_PERMISSION_CATALOG) if can_manage_rbac else [],
             "security": security,
@@ -2393,6 +2373,26 @@ def create_app(
                     session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
                     "rbac.manage",
                 )
+                can_moderate_warn = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.warn",
+                )
+                can_moderate_timeout = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.timeout",
+                )
+                can_moderate_kick = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.kick",
+                )
+                can_moderate_ban = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.ban",
+                )
+                can_moderate_softban = await check_dashboard_permission(
+                    session, guild_id, int(identity.user_id), guild.get("is_owner") is True,
+                    "moderation.softban",
+                )
         except SQLAlchemyError:
             log.exception("Dashboard guild configuration lookup failed.")
             raise HTTPException(status_code=503, detail="Dashboard data storage is unavailable.") from None
@@ -2406,6 +2406,11 @@ def create_app(
             "can_view_audit": can_view_audit,
             "can_manage_automod": can_manage_automod,
             "can_manage_rbac": can_manage_rbac,
+            "can_moderate_warn": can_moderate_warn,
+            "can_moderate_timeout": can_moderate_timeout,
+            "can_moderate_kick": can_moderate_kick,
+            "can_moderate_ban": can_moderate_ban,
+            "can_moderate_softban": can_moderate_softban,
         }
 
     @app.post(
