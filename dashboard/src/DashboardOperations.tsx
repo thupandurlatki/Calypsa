@@ -51,6 +51,13 @@ type JobsResponse = {
   can_request_schedule: boolean;
 };
 
+type DiscordRoleOption = {
+  id: string;
+  name: string;
+  position: number;
+  color: number;
+};
+
 type MassbanRequest = {
   id: number;
   requester_id: string;
@@ -148,6 +155,8 @@ export default function DashboardOperations({
   const [discordRoleAssignmentAction, setDiscordRoleAssignmentAction] = useState<"assign" | "revoke">("assign");
   const [discordRoleAssignmentReason, setDiscordRoleAssignmentReason] = useState("");
   const [discordRoleAssignmentConfirmation, setDiscordRoleAssignmentConfirmation] = useState("");
+  const [discordRoleOptions, setDiscordRoleOptions] = useState<DiscordRoleOption[]>([]);
+  const [discordRoleCatalogError, setDiscordRoleCatalogError] = useState("");
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [restoreAuthorization, setRestoreAuthorization] = useState<RestoreAuthorization | null>(null);
   const [restorePhrase, setRestorePhrase] = useState("");
@@ -185,8 +194,16 @@ export default function DashboardOperations({
       const massbanPromise = canViewMassban
         ? apiRequest<{ requests: MassbanRequest[] }>(base + "/massban-requests")
         : Promise.resolve({ requests: [] as MassbanRequest[] });
-      const [backupResult, jobsResult, massbanResult] = await Promise.all([
-        backupPromise, jobsPromise, massbanPromise
+      const roleCatalogPromise = canViewDiscordRoleCreate
+        ? apiRequest<{ roles: DiscordRoleOption[] }>(base + "/roles/catalog")
+          .then(result => ({ roles: result.roles, error: "" }))
+          .catch(reason => ({
+            roles: [] as DiscordRoleOption[],
+            error: reason instanceof Error ? reason.message : "Discord role choices could not be loaded."
+          }))
+        : Promise.resolve({ roles: [] as DiscordRoleOption[], error: "" });
+      const [backupResult, jobsResult, massbanResult, roleCatalogResult] = await Promise.all([
+        backupPromise, jobsPromise, massbanPromise, roleCatalogPromise
       ]);
       if (generation !== loadGeneration.current) return;
       setBackups(backupResult.backups);
@@ -198,6 +215,8 @@ export default function DashboardOperations({
         setJobsHealth(null);
       }
       setMassbanRequests(massbanResult.requests);
+      setDiscordRoleOptions(roleCatalogResult.roles);
+      setDiscordRoleCatalogError(roleCatalogResult.error);
       setLoaded(true);
     } catch (reason) {
       if (generation !== loadGeneration.current) return;
@@ -237,6 +256,8 @@ export default function DashboardOperations({
     setDiscordRoleConfirmation("");
     setDiscordRoleAssignmentTarget("");
     setDiscordRoleAssignmentRole("");
+    setDiscordRoleOptions([]);
+    setDiscordRoleCatalogError("");
     setDiscordRoleAssignmentAction("assign");
     setDiscordRoleAssignmentReason("");
     setDiscordRoleAssignmentConfirmation("");
@@ -923,7 +944,7 @@ export default function DashboardOperations({
               <div className="operations-subheading">
                 <div>
                   <h3>Assign or revoke a Discord role</h3>
-                  <p>Queues one member-role change. Calypsa rechecks the operator, target, bot permissions, current role and hierarchy before applying it. Ambiguous Discord outcomes are held for inspection rather than replayed.</p>
+                  <p>Choose from the live safe-role list. Calypsa rechecks the operator, target, bot permissions, current role and hierarchy before applying one change. Ambiguous Discord outcomes are held for inspection rather than replayed.</p>
                 </div>
                 <span className="guild-count">ONE MEMBER · ONE ROLE</span>
               </div>
@@ -935,11 +956,28 @@ export default function DashboardOperations({
                     placeholder="Discord user ID" required />
                 </label>
                 <label>
-                  <span>Discord role ID</span>
-                  <input inputMode="numeric" maxLength={19} value={discordRoleAssignmentRole}
+                  <span>Safe Discord role</span>
+                  <select aria-label="Safe Discord role" value={discordRoleAssignmentRole}
                     onChange={event => setDiscordRoleAssignmentRole(event.target.value)}
-                    placeholder="Discord role ID" required />
+                    disabled={loading || discordRoleOptions.length === 0} required>
+                    <option value="">Select a role</option>
+                    {discordRoleOptions.map(role => (
+                      <option key={role.id} value={role.id}>
+                        {role.name} · position {role.position}
+                      </option>
+                    ))}
+                  </select>
                 </label>
+                {discordRoleCatalogError && (
+                  <p className="error operations-wide" role="alert">
+                    Discord role choices are unavailable: {discordRoleCatalogError}
+                  </p>
+                )}
+                {!loading && !discordRoleCatalogError && discordRoleOptions.length === 0 && (
+                  <p className="muted operations-wide">
+                    No safe bot-manageable Discord roles are available in this server.
+                  </p>
+                )}
                 <label>
                   <span>Action</span>
                   <select aria-label="Discord role change action" value={discordRoleAssignmentAction}
