@@ -7351,3 +7351,18 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Railway Bot `9db09bce-86f3-4834-9ee8-9f6afaf18798`, API `925d6252-618f-49e6-b05b-451e04ab2d5f`, Dashboard `58b12676-60f3-4e3c-a3d3-11fc2dbcc665` deployed SUCCESS on the merged commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - [x] Runtime verifiers passed: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 traceback matches/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (`/health/ready` HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (public server-management and Discord sign-in controls visible).
 - [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, schema migration, DB reset, paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change. Issue #172 remains open because its Railway Cloud Agent dispatch acceptance is billable and blocked by HTTP 402.
+
+
+### Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (implementation submitted; CI/release pending)
+
+- [x] Add guild-scoped GET /api/v1/guilds/{guild_id}/community/tickets guarded by community.manage before DB access.
+- [x] Add bounded newest-first pagination, all/open/closed/other status filters and optional opener-ID filtering.
+- [x] Select only safe ticket metadata plus a SQL transcript-availability boolean; never select transcript text.
+- [x] Add Dashboard status/opener filters, pagination, stale-request invalidation, loading/error/empty/malformed handling and metadata-only ticket rows.
+- [x] Preserve existing close-ticket durable job path and prefix/slash ticket commands.
+- [x] Add service/API/UI regression coverage for guild scope, filters, pagination, transcript privacy and malformed/unauthorized requests.
+- [x] Update Dashboard API and feature-map docs.
+- [ ] Complete PR CI and advisory review; resolve actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [ ] No ticket/transcript/message/panel/row/branch/resource deletion, schema migration, paid agent or billing/infrastructure change.
