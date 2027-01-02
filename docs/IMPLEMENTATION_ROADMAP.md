@@ -7291,5 +7291,6 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Reuse `normalizeHistoryCursor()` when moderation filters are cleared; do not store unvalidated API cursor values.
 - [x] Defensively normalize clear-filter `cases` and initial/filter/clear audit `events` payloads to arrays, preventing malformed API shapes from crashing Dashboard history rendering.
 - [x] Add regressions for negative, fractional, unsafe-integer and string cursors, and malformed/non-array case collections.
-- [ ] PR CI, merge and production rollout/runtime verification.
-- [ ] After production verification, advance README Phase 16 marker and close release follow-up issues.
+- [x] PR #374 merged as `75139090292e409e2eb510de82ee69d81c9d798d`; PR CI #53239926996 and post-merge CI #53240198118 passed 7/7 jobs. Python 3.11–3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard 147 tests/build, security-quality and container builds passed.
+- [x] Deployed application commit `75139090292e409e2eb510de82ee69d81c9d798d` to Railway Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, and Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da`. API readiness HTTP 200/database connected; Dashboard Discord sign-in rendered; Bot zero traceback matches/60s.
+- [x] Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending deployment work. PostgreSQL unchanged. README Phase 16 marker advances through Part 777.
