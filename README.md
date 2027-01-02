@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 766 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 771 implemented in `main`.**
 
-Parts 767–769 are merged and CI-verified; their Railway production rollout and runtime verification remain open, so they are not counted as released in this status marker.
+Parts 767–771 are merged and CI-verified, but their Railway production rollout and runtime verification remain pending because Railway has temporarily paused deployments on free/trial plans. Production currently runs the Part 766 application commit; do not treat a GitHub merge or green CI as a production release.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -41,7 +41,7 @@ Parts 767–769 are merged and CI-verified; their Railway production rollout and
 - Full PostgreSQL database backups are available as an opt-in bot lifecycle worker: custom-format `pg_dump`, client-side AES-256-GCM encryption, private Backblaze B2 upload, full remote SHA-256 verification, 14-copy, version-aware retention using exact B2 object VersionIds, and an 8 GiB per-bucket safety ceiling. The feature remains disabled until its B2 credentials and separately stored encryption key are configured; it never restores to production automatically (see `docs/postgres-backups.md`).
 - Phase 13: durable scheduled jobs, supervised worker, delegated approval, at-most-once external-effect safeguards for messages, moderation, channel changes, community announcements and ticket closure, job-type-specific manual outcome resolution, bounded retention, operational health diagnostics, and failed-job recovery (Parts 649–657)
 - Dashboard Extended Management: permission-gated channel controls and lockdown; Carl-bot-style reaction/button/dropdown role panels; durable scheduled-operation review; configurable welcome/leave/boost announcements; and a durable invite tracker showing recent member-to-inviter attribution (Parts 642–657, 667–668).
-- Dashboard Operations isolates all guild-scoped data and in-flight actions across server switches, including A→B→A transitions and component cleanup (Parts 768–769).
+- Dashboard Operations isolates all guild-scoped data and in-flight actions across server switches, including A→B→A transitions and component cleanup (Parts 768–769); sibling Dashboard panels use distinct stable React key namespaces to prevent duplicate-key warnings (Part 771).
 - Reaction-role conflict diagnostics keep older collisions discoverable outside the 100-row preview, filter candidates in SQL, index normalized identities once per response, and isolate conflicts by both message and channel (Parts 663–666).
 - Phase 14: staff-gated runtime status with gateway latency, database and process telemetry, event-loop lag, container-memory utilization, and scheduler-worker state; it now also reports global scheduled-job backlog, oldest due age, pending approvals, expired leases, failed jobs and delivery-unknown outcomes without exposing job payloads.
 
