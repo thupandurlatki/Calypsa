@@ -7225,7 +7225,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add API/UI regressions for unknown categories, statuses and outcomes, HTTP category bounds, mixed history shapes, newest-first top 20, malformed results, generic 503 and no raw exception leakage.
 - [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
 - [x] Gemini and Nemotron advisory reviews found no actionable findings.
-- [ ] Production rollout and API/Dashboard runtime verification. Railway rejected latest-commit deploy requests because deployments on free and trial plans are temporarily paused; no new deployment was created. Current live Bot/API/Dashboard remain on prior commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76` (IDs in README/AGENT_MEMORY).
+- [x] Production rollout and API/Dashboard runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
 
 
 ### Part 768 — Dashboard operations guild isolation
@@ -7235,7 +7235,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
 - [x] Add Dashboard regressions for switching guilds and out-of-order responses.
 - [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini and Nemotron reviews found no actionable findings.
-- [ ] Production rollout and API/Dashboard runtime verification remain blocked by Railway's free/trial deployment pause; latest attempt returned `Deploys on free and trial plans are paused temporarily. Please try again later.` Current live services remain on `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
+- [x] Production rollout and API/Dashboard runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
 
 
 ### Part 769 — Dashboard Operations action isolation (merged; production rollout pending)
@@ -7270,4 +7270,13 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Document Parts 767–771 as merged and CI-verified in `main`, separately from production release.
 - [x] Keep README's Phase 16 release marker at Part 766 while Parts 767–771 retain open Railway rollout/runtime verification checklist items.
 - [x] Correct Part 770 follow-up attribution: PR #358 `1225114820eee10163f177feb981133ba5a020a3`; PR #359 `8b921e9e17d5669756c9adfafddf27efa7d636fe`; Part 771 PR #360 `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`.
-- [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume. No paid upgrade or infrastructure workaround.
+- [x] Deployed Parts 767–771 and verified Bot/API/Dashboard runtime on commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`; no paid upgrade or infrastructure workaround.
+
+
+### Part 773 — Production closeout for Parts 767–772
+- [x] Deploy merged Parts 767–771 to the existing Railway production Bot, API and Dashboard services from main commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`.
+- [x] Bot runtime verifier `039eff1d-ec67-4834-86ec-7d737f23be40`: zero traceback matches over 60 seconds.
+- [x] API readiness verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc`: private `/health/ready` returned HTTP 200, `database=connected`, 734 ms.
+- [x] Dashboard browser verifier `7053a169-ec58-4cdc-9f82-1524eccaefde`: title and Discord sign-in entry point visible.
+- [x] Final Railway health: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work; PostgreSQL unchanged.
+- [x] Part 772 documentation correction and Phase 16 release marker reconciled; PR CI #53229651708 and post-merge CI #53229891788 passed all 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed; Gemini/Nemotron review workflows passed.
