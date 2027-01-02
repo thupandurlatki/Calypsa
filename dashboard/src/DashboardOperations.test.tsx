@@ -56,7 +56,8 @@ const defaultProps = {
   canModerateTimeout: false,
   canModerateKick: false,
   canModerateBan: false,
-  canModerateSoftban: false
+  canModerateSoftban: false,
+  canManageDiscordRoles: false
 };
 
 describe("DashboardOperations", () => {
