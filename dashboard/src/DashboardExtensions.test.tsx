@@ -138,11 +138,11 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getAllByRole("link", { name: "Open panel message" })[0]).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next ticket panel page" }));
     expect(await screen.findByText("Ticket panel #36 · Active")).toBeInTheDocument();
     expect(screen.getByText("Page 2")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Previous" }));
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Previous ticket panel page" }));
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
     expect(screen.getByText("Page 1")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
