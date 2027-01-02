@@ -98,7 +98,7 @@ describe("DashboardOperations", () => {
         method: "POST",
         body: JSON.stringify({
           name: "Community Helper",
-          color_hex: "#5865F2",
+          color_hex: "#5865f2",
           confirmation: "CREATE DISCORD ROLE"
         })
       })
