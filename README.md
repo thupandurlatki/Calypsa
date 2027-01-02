@@ -2769,7 +2769,7 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Retained the stable `GuildAvatar` key; it was not the source of the warning.
 - Added a regression assertion to the async guild-switch test. Dashboard CI build/test logs now contain zero `Encountered two children with the same key` warnings.
 - PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
-- Production rollout remains pending because Railway continues to pause free/trial deployments. The shipped milestone marker remains Part 766 until Parts 767–771 are deployed and runtime-verified.
+- Production rollout completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`; Bot/API/Dashboard runtime verifiers passed and all four services are online. The release marker is advanced in Part 773.
 
 
 ### Part 772 — README milestone reconciliation
