@@ -7307,6 +7307,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] API, Dashboard sign-in and Bot runtime verifiers passed; Railway production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 
 
+
+
 ### Part 780 — Dashboard ticket-panel pagination and status filters (completed 2027-01-02)
 
 - [x] Add the `community.manage`-protected `GET /api/v1/guilds/{guild_id}/community/ticket-panels` page endpoint backed by `CommunityWorkflowService.list_ticket_panels_page`; validate limit 1–25, page 1–1000 and `all`/`active`/`inactive` status values.
@@ -7315,6 +7317,20 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add API tests for metadata, empty results, pagination, invalid query values and permission denial; add Dashboard tests for first-page loading, next/previous, filter reset, valid empty results and malformed responses.
 - [x] PR #382 merged as `0874130b4bad617bfc7953bed5ae221e4f1385af`. PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,655 tests / 44 environment-gated skips. PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
 - [x] Railway Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, Bot `33108e91-1aa6-4716-aa60-3859f1591218` deployed successfully; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Production is 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
-- [x] API verifier `12120e18-18dd-4f33-b978-7e088351c347` returned HTTP 200 with database connected; Bot verifier `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1` recorded zero traceback matches over 60 seconds. Dashboard build/deployment succeeded; browser verifier `b1e46ce9-9e74-4b4f-bc02-cf6861575151` was UNDECIDABLE because it used the private internal address and received connection refused. Public visual confirmation remains a follow-up, not a confirmed application failure.
+- [x] Initial Bot/API deployments and verifiers passed; the first Dashboard browser check used a private address and was UNDECIDABLE. A later public browser check used an incorrect expected page-text assertion and was corrected. On latest main commit `abd16f863f1a13111d6ba3ac7cef1c4b5dc449a6`, corrected verifiers passed: Bot `f049ac3d-ec28-4536-9a82-bfe3c69537ba` (0 traceback matches/60s), API `f66b9583-3ef7-4d8f-aca3-746f57bf00e7` (`/health/ready` HTTP 200/database connected), and public Dashboard `90f94c77-e7f9-49ac-87cb-e249ecd5846d` (SERVER MANAGEMENT, Connect your Discord account, Continue with Discord).
 - [x] Update README Phase 16 marker, API/feature docs, release checklist, shared memory and coordination handoff with final evidence.
 - [x] No deletions, destructive DB operations, schema/data changes, paid Railway agents, VMs or automations. Issue #172 remains open pending a separately approved, billable Railway Agent dispatch.
+
+
+### Part 781 — Dashboard persistent ticket-panel deactivation (implementation and CI complete; production rollout pending)
+
+- [x] Add the guild-scoped `DELETE /api/v1/guilds/{guild_id}/community/ticket-panels/{panel_id}` endpoint with `community.manage` checked before database access.
+- [x] Persist the inactive state first through the existing `CommunityWorkflowService`; retain both the database panel record and Discord message.
+- [x] Best-effort disable the exact persistent button custom ID on the original Discord message. The existing component handler remains database-authoritative if Discord denies, rate-limits or cannot complete the edit.
+- [x] Record the existing metadata-only `ticket_panel_deactivated` audit event and include whether Discord message editing succeeded.
+- [x] Add an active-only Dashboard action, stale-request invalidation, reload after mutation and clear feedback when the retained Discord message cannot be updated.
+- [x] Add API tests for guild scope, permission-before-DB, component payload, audit metadata, Discord 403/404/500/502/503/504 responses, unexpected transport timeout and already-inactive idempotency/no PATCH; add a Dashboard test for post-action refresh, inactive action hiding and warning state.
+- [x] PR CI #53294565203 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,661 tests (44 environment-gated skips), PostgreSQL restore integration passed, Dashboard suite passed 149 tests/build, security-quality and container builds passed.
+- [x] Gemini advisory review completed; its two observations were checked against the exact helper signature and `AuditLogService.record()` commit behavior and required no code change. Free Nemotron review is being re-run independently.
+- [ ] Merge PR #385 after final review/CI; deploy and verify Bot/API/Dashboard on Railway production; update final deployment IDs and runtime evidence.
+- [x] No ticket/panel/message deletion, transcript exposure, schema migration, data reset, unrelated infrastructure/billing change or paid agent dispatch.

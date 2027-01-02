@@ -550,6 +550,35 @@ export default function DashboardExtensions({ guildId }: Props) {
     }
   }
 
+  async function deactivateTicketPanel(panelId: number) {
+    const requestedGuildId = guildId;
+    ticketPanelRequestVersionRef.current += 1;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await request<{
+        panel_id: number; is_active: boolean; changed: boolean; message_updated: boolean | null;
+      }>(base + "/community/ticket-panels/" + panelId, { method: "DELETE" });
+      if (activeGuildIdRef.current !== requestedGuildId) return;
+      if (!result || result.is_active !== false || result.panel_id !== panelId) {
+        throw new Error("Ticket panel deactivation response was invalid. Refresh and try again.");
+      }
+      setNotice(result.message_updated === false
+        ? "Ticket panel deactivated. Discord could not update the retained message; its button no longer opens tickets."
+        : result.changed
+          ? "Ticket panel deactivated."
+          : "Ticket panel was already inactive.");
+      setLoaded(false);
+    } catch (reason) {
+      if (activeGuildIdRef.current === requestedGuildId) {
+        setError(reason instanceof Error ? reason.message : "Ticket panel could not be deactivated.");
+      }
+    } finally {
+      if (activeGuildIdRef.current === requestedGuildId) setBusy(false);
+    }
+  }
+
   useLayoutEffect(() => {
     if (activeGuildIdRef.current === guildId) return;
     activeGuildIdRef.current = guildId;
@@ -1059,10 +1088,16 @@ export default function DashboardExtensions({ guildId }: Props) {
                       <strong>Ticket panel #{item.id} · {item.is_active ? "Active" : "Inactive"}</strong>
                       <span>Channel {item.channel_id} · Published by {item.created_by} · {date(item.created_at)}</span>
                     </div>
-                    {discordMessageUrl(guildId, item.channel_id, item.message_id) && (
-                      <a className="secondary-button" href={discordMessageUrl(guildId, item.channel_id, item.message_id)!}
-                        target="_blank" rel="noopener noreferrer">Open panel message</a>
-                    )}
+                    <div className="operation-actions">
+                      {discordMessageUrl(guildId, item.channel_id, item.message_id) && (
+                        <a className="secondary-button" href={discordMessageUrl(guildId, item.channel_id, item.message_id)!}
+                          target="_blank" rel="noopener noreferrer">Open panel message</a>
+                      )}
+                      {item.is_active && (
+                        <button type="button" className="secondary-button" disabled={busy || ticketPanelLoading}
+                          onClick={() => void deactivateTicketPanel(item.id)}>Deactivate panel</button>
+                      )}
+                    </div>
                   </li>
                 ))}
                 {ticketPanelRows.length === 0 && !ticketPanelLoading && !ticketPanelError && (

@@ -1089,6 +1089,80 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "has_more": bool(has_more),
         }
 
+    @app.delete("/api/v1/guilds/{guild_id}/community/ticket-panels/{panel_id}", tags=["dashboard"])
+    async def dashboard_deactivate_ticket_panel(
+        guild_id: int, panel_id: int, request: Request,
+    ) -> dict[str, object]:
+        db, actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        try:
+            async with db.session() as session:
+                panel, was_active = await CommunityWorkflowService(session).deactivate_ticket_panel(
+                    panel_id, guild_id,
+                )
+                if panel is None:
+                    raise HTTPException(status_code=404, detail="Ticket panel not found in this server.")
+                channel_id, message_id = int(panel.channel_id), int(panel.message_id)
+                panel_id = int(panel.id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+
+        message_updated: bool | None = None
+        if was_active:
+            try:
+                await _discord_api_request(
+                    "PATCH", f"/channels/{channel_id}/messages/{message_id}",
+                    payload={"components": [{
+                        "type": 1,
+                        "components": [{
+                            "type": 2,
+                            "style": 1,
+                            "label": "Open a ticket",
+                            "emoji": {"name": "🎫"},
+                            "custom_id": f"calypsa_ticket_open:{panel_id}",
+                            "disabled": True,
+                        }],
+                    }]},
+                )
+                message_updated = True
+            except HTTPException:
+                # The database is authoritative: the component handler rejects an
+                # inactive panel even if Discord cannot update the retained message.
+                log.exception(
+                    "Discord could not update retained ticket panel message %s after panel %s was deactivated.",
+                    message_id, panel_id,
+                )
+                message_updated = False
+            except Exception:
+                # Unexpected transport/client failures must not undo or obscure the
+                # already-committed deactivation; cancellation remains unsuppressed.
+                log.exception(
+                    "Unexpected Discord update failure for retained ticket panel %s.",
+                    panel_id,
+                )
+                message_updated = False
+
+            try:
+                async with db.session() as session:
+                    await AuditLogService(session).record(
+                        guild_id, "ticket_panel_deactivated", actor_id=actor_id,
+                        channel_id=channel_id, resource_type="community_ticket_panel",
+                        resource_id=panel_id,
+                        details={"panel_id": panel_id, "message_updated": message_updated},
+                    )
+            except Exception:
+                log.exception("Could not write the Dashboard ticket-panel deactivation audit event for panel %s.", panel_id)
+
+        return {
+            "panel_id": panel_id,
+            "is_active": False,
+            "changed": bool(was_active),
+            "message_updated": message_updated,
+        }
+
     @app.put("/api/v1/guilds/{guild_id}/community/settings", tags=["dashboard"])
     async def dashboard_community_settings(guild_id: int, payload: CommunitySettingsPayload, request: Request) -> dict[str, object]:
         db, actor_id, _guild, permissions = await dashboard_access(
