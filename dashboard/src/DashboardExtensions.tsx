@@ -425,7 +425,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       setTicketPanelRows(initialTicketPanels);
       setTicketPanelPage(1);
       setTicketPanelStatus("all");
-      setTicketPanelHasMore(initialTicketPanels.length === 25);
+      setTicketPanelHasMore(false);
       setTicketPanelLoading(false);
       setTicketPanelError("");
       const socialValue = socialData as SocialData | null;
@@ -496,6 +496,7 @@ export default function DashboardExtensions({ guildId }: Props) {
       setBoostChannel((communityData as CommunityData | null)?.settings.boost_channel_id ?? "");
       setBoostMessage((communityData as CommunityData | null)?.settings.boost_message ?? "");
       setLoaded(true);
+      if (caps.community) void loadTicketPanelPage(1, "all");
     } catch (reason) {
       if (isCurrentRequest()) {
         setError(reason instanceof Error ? reason.message : "Additional controls could not be loaded.");
