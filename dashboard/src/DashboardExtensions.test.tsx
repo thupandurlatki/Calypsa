@@ -51,6 +51,10 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.includes("/community/ticket-panels?")) return jsonResponse({
+        items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 1, status: "inactive", has_more: false,
+      });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/persisted") && init?.method === "POST") return jsonResponse({ id: 2, user_id: "701", role_id: "800" });
@@ -126,6 +130,11 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByRole("link", { name: "Open panel message" })).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
+    fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
+    expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=inactive")
+    )).toBe(true);
     expect(screen.getByText("Inviter 401 · Code InviteCode1 · invite")).toBeInTheDocument();
     expect(await screen.findByText("#1 · Member 401")).toBeInTheDocument();
     expect(screen.getByText("1 confirmed invite")).toBeInTheDocument();
