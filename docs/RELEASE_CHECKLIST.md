@@ -2093,5 +2093,5 @@ Use this checklist for every production release. CI success and production appro
 - [x] Validate moderation next_cursor values as positive safe integers.
 - [x] Require strictly decreasing cursors for appended pages; stop pagination on equal/increasing/malformed cursors to prevent repeated-page loops.
 - [x] Add regressions for repeated and increasing cursors; retain stable-ID deduplication and request/guild isolation.
-- [ ] PR CI and post-merge CI pass on Python 3.11–3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds.
-- [ ] Merge to main, deploy the latest main commit to existing Railway Bot/API/Dashboard services, and verify Bot logs, API readiness/database connectivity and Dashboard browser rendering.
+- [x] PR CI #53236292569 and post-merge CI #53236520294 passed all 7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] PR #369 merged as bcbf712a252b6d85dc674a22ed4367f77877af36. Railway Bot a2f27291-1ecc-4bf7-974f-b9c5bff99ece, API 85b845c6-b812-489a-b088-46420e908de2 and Dashboard 3d464aa0-4753-4f9f-a8a9-e8bdc1575e06 deployed successfully to that commit; Bot/API/Dashboard runtime verifiers passed. PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 unchanged. Environment 4/4 online, 1 replica each, zero warnings/criticals/recent failures, no pending work.
