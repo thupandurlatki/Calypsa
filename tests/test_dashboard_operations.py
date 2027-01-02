@@ -179,7 +179,7 @@ def test_case_note_payload_rejects_untrusted_extra_fields():
 
 def test_dashboard_massban_bypass_queues_bot_execution_only_with_all_permissions(monkeypatch):
     from contextlib import asynccontextmanager
-    from datetime import UTC, datetime
+    from datetime import datetime
     from types import SimpleNamespace
 
     from fastapi import FastAPI
