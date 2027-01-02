@@ -1217,11 +1217,11 @@ export default function DashboardExtensions({ guildId }: Props) {
                   </div>
                   {community.ticket_summary ? (
                     <div className="operations-health" role="group" aria-label="Ticket operations summary">
-                      <span>{community.ticket_summary.open_tickets} open tickets</span>
-                      <span>{community.ticket_summary.closed_tickets} closed tickets</span>
-                      <span>{community.ticket_summary.other_tickets} other tickets</span>
-                      <span>{community.ticket_summary.active_panels} active panels</span>
-                      <span>{community.ticket_summary.inactive_panels} inactive panels</span>
+                      <span>{community.ticket_summary.open_tickets} open {community.ticket_summary.open_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.closed_tickets} closed {community.ticket_summary.closed_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.other_tickets} other {community.ticket_summary.other_tickets === 1 ? "ticket" : "tickets"}</span>
+                      <span>{community.ticket_summary.active_panels} active {community.ticket_summary.active_panels === 1 ? "panel" : "panels"}</span>
+                      <span>{community.ticket_summary.inactive_panels} inactive {community.ticket_summary.inactive_panels === 1 ? "panel" : "panels"}</span>
                     </div>
                   ) : null}
                   <div className="operation-actions" role="group" aria-label="Ticket inventory pagination">
