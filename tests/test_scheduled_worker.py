@@ -1297,6 +1297,7 @@ async def test_dashboard_discord_role_creation_worker_creates_no_permission_role
 
 @pytest.mark.asyncio
 async def test_dashboard_discord_role_creation_worker_rejects_duplicate_names(monkeypatch):
+    from contextlib import asynccontextmanager
     from types import SimpleNamespace
 
     from calypsa.rbac import RBACService
@@ -1346,6 +1347,7 @@ async def test_dashboard_discord_role_creation_worker_rejects_duplicate_names(mo
 
 @pytest.mark.asyncio
 async def test_dashboard_discord_role_creation_worker_rechecks_discord_manage_roles(monkeypatch):
+    from contextlib import asynccontextmanager
     from types import SimpleNamespace
 
     from calypsa.rbac import RBACService
