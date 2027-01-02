@@ -700,5 +700,38 @@ describe("DashboardOperations", () => {
     expect(screen.getByRole("combobox", { name: "Discord role" })).toBeDisabled();
   });
 
+  it("discards a stale role catalog response after switching guilds", async () => {
+    let resolveOldCatalog!: (response: Response) => void;
+    const oldCatalog = new Promise<Response>(resolve => { resolveOldCatalog = resolve; });
+    const fetchMock = vi.fn((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === "/api/v1/guilds/123456/roles/catalog") return oldCatalog;
+      if (url === "/api/v1/guilds/654321/roles/catalog") {
+        return Promise.resolve(jsonResponse({ roles: [
+          { id: "345678901234567890", name: "New Guild Role", position: 5, color: 0 }
+        ] }));
+      }
+      return Promise.resolve(jsonResponse({ backups: [], requests: [], jobs: [], health: null }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const props = {
+      ...defaultProps, canManageBackups: false, canManageAutomation: false,
+      canSchedule: false, canManageDiscordRoles: true
+    };
+    const view = render(<DashboardOperations {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/roles/catalog", expect.anything()
+    ));
+
+    view.rerender(<DashboardOperations {...props} guildId="654321" />);
+    expect(await screen.findByRole("option", { name: /New Guild Role/ })).toBeInTheDocument();
+    resolveOldCatalog(jsonResponse({ roles: [
+      { id: "234567890123456789", name: "Stale Old Guild Role", position: 7, color: 0 }
+    ] }));
+    await waitFor(() => expect(screen.queryByRole("option", { name: /Stale Old Guild Role/ })).not.toBeInTheDocument());
+    expect(screen.getByRole("option", { name: /New Guild Role/ })).toBeInTheDocument();
+  });
+
 
 });
