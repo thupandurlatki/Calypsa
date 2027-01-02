@@ -63,6 +63,7 @@ const defaultProps = {
 describe("DashboardOperations", () => {
   it("queues a confirmed safe default Discord role creation", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
       if (String(input).endsWith("/discord-roles")) {
         return jsonResponse({ job_id: 89, status: "queued", name: "Community Helper", queued: true }, 202);
       }
