@@ -40,7 +40,7 @@ const roleLifecycle = (autorole: string | null) => ({
 
 describe("DashboardExtensions guild isolation", () => {
   it("renders persisted role mappings and removes them", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: false });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse({
@@ -203,7 +203,7 @@ describe("DashboardExtensions guild isolation", () => {
   });
 
   it("pages and filters ticket history without exposing transcript contents", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
       if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
