@@ -640,8 +640,13 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         if target_user_id == actor_id:
             raise HTTPException(status_code=422, detail="You cannot change your own Discord roles from this form.")
         reason = payload.reason.strip()
-        if not reason or len(reason) > 1000:
-            raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
+        if not reason or len(reason) > 1000 or any(
+            ord(character) < 32 or ord(character) == 127 for character in reason
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Reason must contain 1–1,000 printable characters.",
+            )
         expected_confirmation = "ASSIGN DISCORD ROLE" if payload.action == "assign" else "REVOKE DISCORD ROLE"
         if payload.confirmation != expected_confirmation:
             raise HTTPException(status_code=422, detail=f"Type {expected_confirmation} to confirm this action.")
