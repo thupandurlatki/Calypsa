@@ -7305,3 +7305,11 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR #380 merged as `375f4e063d8edda9a8ca05e1f32aeb3171131015`; PR CI #53290442872 and post-merge CI #53290655398 passed 7/7 jobs; Gemini/Nemotron reviews triaged with no remaining actionable blocker.
 - [x] Deploy API `869eacd3-fc3a-4a31-aa4f-3b322f72f4d8`, Dashboard `7b4f8eb4-a77d-4b28-8f58-08a05ee14d5b`, Bot `7a2fbc83-b4d8-435e-b222-05a388ebc936`; PostgreSQL unchanged.
 - [x] API, Dashboard sign-in and Bot runtime verifiers passed; Railway production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+
+
+### Part 780 — Dashboard ticket-panel pagination and status filters (in progress)
+
+- Add a dedicated `community.manage`-protected API page endpoint backed by `CommunityService.list_ticket_panels_page`; validate bounded `limit`, positive bounded `page`, and `all`/`active`/`inactive` status values.
+- Extend Extended Management with previous/next controls and activation-state filtering while preserving guild isolation and stale-request guards.
+- Keep the endpoint read-only and metadata-only; do not expose transcripts or change publish/deactivate lifecycle.
+- Acceptance requires API query/RBAC/metadata tests, Dashboard page/filter/navigation tests, synchronized API/feature docs, full CI, merge and Railway production runtime verification.
