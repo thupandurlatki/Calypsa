@@ -254,7 +254,7 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.change(screen.getByLabelText("Ticket opener Discord ID"), { target: { value: "701" } });
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
-    expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument());
     expect(screen.getByText("Page 1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Next ticket page" }));
     expect(await screen.findByText("Ticket #8 · closed")).toBeInTheDocument();
