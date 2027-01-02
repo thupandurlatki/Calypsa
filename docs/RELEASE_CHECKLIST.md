@@ -2123,7 +2123,10 @@ Use this checklist for every production release. CI success and production appro
 - [x] Render panel activation state and a validated Discord message link in Extended Management; normalize missing/malformed optional panel arrays.
 - [x] Add API query/serializer and Dashboard rendering regression tests.
 - [x] Update Dashboard feature map and API contract documentation.
-- [ ] Pass PR CI and advisory review; resolve all actionable findings.
-- [ ] Merge to `main` and confirm post-merge CI.
-- [ ] Verify Railway Bot/API/Dashboard production deployments and API readiness; confirm all four services healthy with no pending work.
-- [ ] Attach runtime verifiers for API readiness, Dashboard rendering and Bot runtime; update README, roadmap, shared memory and coordination with final production evidence.
+- [x] PR CI #53290442872 passed all 7 jobs; post-merge CI #53290655398 passed. Python 3.11–3.13, PostgreSQL restore/concurrency integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] Gemini and Nemotron advisory reviews completed; exact metadata-key and permission-denial regression coverage added; verified existing migration `0072_ticket_panels` and existing `community.manage` guard. No actionable blocker remained.
+- [x] PR #380 merged to `main` as `375f4e063d8edda9a8ca05e1f32aeb3171131015`; issue #379 closed.
+- [x] Railway API `869eacd3-fc3a-4a31-aa4f-3b322f72f4d8`, Dashboard `7b4f8eb4-a77d-4b28-8f58-08a05ee14d5b`, and Bot `7a2fbc83-b4d8-435e-b222-05a388ebc936` deployed successfully; PostgreSQL unchanged.
+- [x] Runtime verifiers passed: API private `/health/ready` HTTP 200/database connected (2,433 ms); Dashboard Discord sign-in entry visible; Bot 0 traceback matches over 60 seconds.
+- [x] Final Railway status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- [x] README Phase 16 production marker, roadmap, shared memory and coordination updated through Part 779.
