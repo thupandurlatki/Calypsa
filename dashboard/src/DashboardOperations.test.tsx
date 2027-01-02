@@ -617,11 +617,15 @@ describe("DashboardOperations", () => {
 
 
   it("queues one confirmed Discord member-role assignment through the bot worker", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
-      job_id: 91, status: "queued", action: "assign",
-      target_user_id: "123456789012345678",
-      role_id: "234567890123456789", queued: true
-    }, 202));
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        roles: [{ id: "234567890123456789", name: "Community Helper", position: 12, color: 5793266 }]
+      }))
+      .mockResolvedValueOnce(jsonResponse({
+        job_id: 91, status: "queued", action: "assign",
+        target_user_id: "123456789012345678",
+        role_id: "234567890123456789", queued: true
+      }, 202));
     vi.stubGlobal("fetch", fetchMock);
 
     render(<DashboardOperations
@@ -637,7 +641,8 @@ describe("DashboardOperations", () => {
     fireEvent.change(screen.getByLabelText("Target Discord member ID"), {
       target: { value: "123456789012345678" }
     });
-    fireEvent.change(screen.getByLabelText("Discord role ID"), {
+    expect(await screen.findByRole("option", { name: "Community Helper · position 12" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Safe Discord role"), {
       target: { value: "234567890123456789" }
     });
     fireEvent.change(screen.getByLabelText("Discord role change action"), {
@@ -665,6 +670,24 @@ describe("DashboardOperations", () => {
       })
     ));
     expect(await screen.findByText(/queued as job #91/)).toBeInTheDocument();
+  });
+
+
+
+  it("keeps other operations available when the live safe-role catalog is unavailable", async () => {
+    const fetchMock = vi.fn().mockRejectedValueOnce(new Error("Discord role catalog unavailable"));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardOperations
+      {...defaultProps}
+      canManageBackups={false}
+      canManageAutomation={false}
+      canSchedule={false}
+      canManageDiscordRoles
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
+    expect(await screen.findByText(/Discord role choices are unavailable/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Queue Discord role change" })).toBeDisabled();
   });
 
 
