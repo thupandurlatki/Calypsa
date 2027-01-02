@@ -956,7 +956,7 @@ def test_dashboard_ticket_panel_deactivation_is_guild_scoped_audited_and_disable
     assert audit.details == {"panel_id": 22, "message_updated": True}
 
 
-@pytest.mark.parametrize("discord_status", [403, 404, 502, 503])
+@pytest.mark.parametrize("discord_status", [403, 404, 500, 502, 503, 504])
 def test_dashboard_ticket_panel_deactivation_remains_safe_when_message_update_fails(monkeypatch, discord_status):
     from contextlib import asynccontextmanager
     from types import SimpleNamespace
@@ -1006,6 +1006,97 @@ def test_dashboard_ticket_panel_deactivation_remains_safe_when_message_update_fa
     assert response.json()["message_updated"] is False
     assert len(captured["audit"]) == 1
     assert captured["audit"][0].details["message_updated"] is False
+
+
+def test_dashboard_ticket_panel_deactivation_handles_unexpected_discord_client_errors(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    captured = {"audit": []}
+    panel = SimpleNamespace(id=22, channel_id=123, message_id=456)
+
+    async def deactivate(self, panel_id, guild_id):
+        return panel, True
+
+    async def discord_request(*_args, **_kwargs):
+        raise TimeoutError("simulated transport timeout")
+
+    monkeypatch.setattr(CommunityWorkflowService, "deactivate_ticket_panel", deactivate)
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+
+    class Session:
+        def add(self, item):
+            captured["audit"].append(item)
+
+        async def commit(self):
+            return None
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.delete("/api/v1/guilds/100/community/ticket-panels/22")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "panel_id": 22, "is_active": False, "changed": True, "message_updated": False,
+    }
+    assert len(captured["audit"]) == 1
+    assert captured["audit"][0].details == {"panel_id": 22, "message_updated": False}
+
+
+def test_dashboard_ticket_panel_deactivation_is_idempotent_for_inactive_panels(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    panel = SimpleNamespace(id=22, channel_id=123, message_id=456)
+
+    async def deactivate(self, panel_id, guild_id):
+        assert (panel_id, guild_id) == (22, 100)
+        return panel, False
+
+    async def discord_request(*_args, **_kwargs):
+        raise AssertionError("already-inactive panels must not trigger Discord message edits")
+
+    monkeypatch.setattr(CommunityWorkflowService, "deactivate_ticket_panel", deactivate)
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.delete("/api/v1/guilds/100/community/ticket-panels/22")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "panel_id": 22, "is_active": False, "changed": False, "message_updated": None,
+    }
 
 
 def test_dashboard_ticket_panel_deactivation_requires_community_manage_before_database_access():
