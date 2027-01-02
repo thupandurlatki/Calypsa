@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 779 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 780 implemented.**
 
-Parts 767–779 are merged and CI-verified; Parts 767–779 are deployed to Railway production. The current production application source is `375f4e063d8edda9a8ca05e1f32aeb3171131015`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, Part 776's shared audit/moderation cursor validation, Part 777's history cursor/payload hardening, and Part 779's Dashboard ticket-panel inventory are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 779 because the production checklist through Part 779 is complete.
+Parts 767–780 are merged, CI-verified and deployed to Railway production. The current production application source is `0874130b4bad617bfc7953bed5ae221e4f1385af`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, Part 776's shared audit/moderation cursor validation, Part 777's history cursor/payload hardening, Part 779's Dashboard ticket-panel inventory and Part 780's paginated/status-filtered Dashboard inventory are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 780 because the production checklist through Part 780 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2837,8 +2837,10 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work. No DB/schema/data, secrets/variables, services/volumes, billing or infrastructure changes; no deletions or paid Railway Agent/VM/automation dispatch. Issue #172 remains open because Railway Cloud Agent dispatch is still billable/blocked by the prior HTTP 402 usage limit.
 
 
-### Part 780 — Dashboard ticket-panel pagination and status filters (in progress)
+### Part 780 — Dashboard ticket-panel pagination and status filters (completed)
 
-- Extend Part 779's read-only panel inventory with a dedicated guild-scoped API page endpoint and Dashboard Previous/Next controls.
-- Add `all`/`active`/`inactive` filters while retaining the 25-row page bound and metadata-only response.
-- Publishing/deactivation remain bot-only; no schema, ticket lifecycle or data mutation is introduced. Phase 16 release marker remains at Part 779 until Part 780 passes CI and production verification.
+- Added `GET /api/v1/guilds/{guild_id}/community/ticket-panels` with `community.manage` authorization before DB access, bounded `limit` (1–25) and `page` (1–1000), and `all`/`active`/`inactive` filtering.
+- Extended Community management with authoritative first-page loading, Previous/Next navigation, status filtering, loading/error/empty/malformed-response handling and stale-request protection. Responses expose only six panel metadata fields plus pagination metadata; transcript data and panel lifecycle mutations remain excluded.
+- PR #382 merged as `0874130b4bad617bfc7953bed5ae221e4f1385af`; PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs each. Gemini advisory review found no actionable findings; Nemotron workflow completed but its generated comment was incomplete, so it is not treated as a clean review sign-off.
+- Railway Bot `33108e91-1aa6-4716-aa60-3859f1591218`, API `1b6a3df8-b14f-49d3-9d19-784a60b21995`, and Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c` all deployed the merged commit; PostgreSQL was unchanged. Runtime verifiers: Bot `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1` VERIFIED (0 traceback matches/60s); API `12120e18-18dd-4f33-b978-7e088351c347` VERIFIED (`/health/ready` HTTP 200, database connected); Dashboard `19fbd167-5564-4317-bb18-56ec2ca25221` VERIFIED (Discord sign-in text visible). Final Railway environment: 4/4 services online, zero warnings/criticals/recent failures and no pending work.
+- No schema/data changes, deletions, secret or variable changes, paid agents, VM dispatch or billing changes.
