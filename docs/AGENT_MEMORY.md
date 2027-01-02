@@ -740,3 +740,13 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PostgreSQL deployment `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Final environment status: 4/4 services online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - Parts 767–771 are now production-deployed and runtime-verified; Part 772 documentation is complete. README Phase 16 marker advances through Part 773. No DB/schema/data, secrets/variables, service/volume, billing or infrastructure changes.
 - Part 772 PR CI #53229651708 and post-merge CI #53229891788 passed 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron advisory reviews passed.
+
+
+## Part 774 — Authoritative release status reconciliation (2027-01-02)
+- This entry supersedes earlier historical notes in this file claiming the Railway free/trial pause still blocks Parts 767–771. Railway resumed deployments and all Parts 767–771 are deployed and runtime-verified.
+- Current production application commit at the time of this check: `34f1052af54f1b3778d273c6464e843905dbe939`. Bot deployment `c7c5e0df-d2a7-4048-a997-66f4b41d4f68`; API `ff1700cc-6f78-4485-a823-e4c2f1a0f896`; Dashboard `38408bdc-8e92-4278-bd9d-d26e4da51ddc`; all three deployments SUCCESS on the same commit. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
+- Latest production runtime verifiers: Bot `dfa3227f-fb8e-4aa7-a973-24b28ee2f439` VERIFIED (0 traceback matches / 60 seconds); API `8528e81b-b405-46b9-922d-961763082bfd` VERIFIED (private `/health/ready` HTTP 200, `database=connected`, 683 ms); Dashboard `f2984069-0cf8-4cc6-9b02-112dbdcd12aa` VERIFIED (title `Calypsa Dashboard`, Discord sign-in entry point visible).
+- Final environment status: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- Part 772 moderation pagination deduplication was implemented in PR #362, merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed 7/7. Deduplication uses stable case IDs within a response and across appended pages while preserving order, cursor, filters and guild/request-generation guards. Gemini/Nemotron review notes were verified against the implementation and fixture; no actionable finding remained.
+- The documentation-only PR #363 is superseded by Part 774's reconciled records; it must not be merged as-is because its branch contains stale deployment-blocker statements and predates the production closeout.
+- No DB/schema/data, secrets/variables, service/volume, billing or infrastructure changes; no deletions or paid agent dispatch.
