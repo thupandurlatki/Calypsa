@@ -770,8 +770,13 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         if target_user_id == actor_id:
             raise HTTPException(status_code=422, detail="You cannot moderate yourself.")
         reason = payload.reason.strip()
-        if not reason or len(reason) > 1000:
-            raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
+        if not reason or len(reason) > 1000 or any(
+            ord(character) < 32 or ord(character) == 127 for character in reason
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="Reason must contain 1–1,000 printable characters.",
+            )
         if payload.confirmation != "EXECUTE MODERATION":
             raise HTTPException(status_code=422, detail="Type EXECUTE MODERATION to confirm this action.")
         duration_seconds = payload.duration_seconds
