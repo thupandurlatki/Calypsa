@@ -213,6 +213,7 @@ export default function DashboardOperations({
         void apiRequest<{ roles: DiscordAssignableRole[] }>(base + "/roles/catalog")
           .then(result => {
             if (generation !== loadGeneration.current) return;
+            if (!Array.isArray(result.roles)) throw new Error("Discord role catalog returned an invalid response.");
             setDiscordRoleCatalog(result.roles);
           })
           .catch(reason => {
