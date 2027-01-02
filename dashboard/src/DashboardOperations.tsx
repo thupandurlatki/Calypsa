@@ -522,8 +522,11 @@ export default function DashboardOperations({
       setError("Timeout duration must be between 1 second and 28 days.");
       return;
     }
-    if (!moderationReason.trim() || moderationReason.trim().length > 1000) {
-      setError("Reason must contain 1–1,000 characters.");
+    if (
+      !moderationReason.trim() || moderationReason.trim().length > 1000
+      || /[\x00-\x1f\x7f]/.test(moderationReason.trim())
+    ) {
+      setError("Reason must contain 1–1,000 printable characters.");
       return;
     }
     if (moderationConfirmation !== "EXECUTE MODERATION") {
