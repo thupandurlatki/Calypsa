@@ -199,6 +199,41 @@ describe("DashboardExtensions guild isolation", () => {
     });
   });
 
+  it("shows the empty ticket-panel state when the API returns a valid empty page", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [], limit: 25, page: 1, status: "all", has_more: false,
+      });
+      if (url.endsWith("/social")) return jsonResponse({
+        counters: [], custom_commands: [], starboard: null, sticky: [],
+      });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels") || url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      return jsonResponse({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("No persistent ticket panels match this filter.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Previous ticket panel page" })).toBeDisabled();
+  });
+
   it("retries transient GET failures but never replays a role mutation", async () => {
     let lifecycleAttempts = 0;
     let mutationAttempts = 0;
