@@ -914,23 +914,29 @@ No data, backups, branches, services or database records deleted.
 - Railway Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS; PostgreSQL unchanged. Verifiers: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 tracebacks/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (HTTP 200/database connected), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (server-management and Discord sign-in visible). Production 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - No destructive DB or Discord operation, no deletion, paid agent/VM/automation, billing or unrelated infrastructure change.
 
-### 2027-01-02 — Part 784 Dashboard ticket settings hydration (issue #393)
+### 2027-01-02 — Part 784 Dashboard ticket settings hydration (issue #393, complete)
 - Owner: ChatGPT implementation; branch `fix/part-784-dashboard-ticket-settings-hydration`.
 - Found an existing destructive-save risk: category/staff-role/transcript-channel form fields were never hydrated from `GuildTicketSettings`; saving one field could blank the other persisted values.
 - Adds safe ticket-settings metadata to the existing authenticated, guild-scoped `/community` response under `community.manage` and hydrates the three form fields on load/refresh/guild switch. No transcript data, new endpoint, schema or migration.
-- API/UI regression coverage added for configured/null settings and preserving unchanged fields when one field is edited. CI/review/merge/production verification pending.
+- PR #394 merged; CI #53302469738, Gemini review #53302469752 and post-merge CI #53302769591 passed; production source `30c3ff57a00f5963696f017cce1b2b4534b16fcc` deployed.
 - No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
-### 2027-01-02 — Part 785 Dashboard ticket operations summary (issue #395)
+### 2027-01-02 — Part 785 Dashboard ticket operations summary (issue #395, complete)
 - Owner: ChatGPT implementation; branch `feat/part-785-dashboard-ticket-operations-summary`.
 - Reuses the existing single-query aggregate `CommunityWorkflowService.ticket_operations_summary` and adds its five guild-scoped counts to the existing `community.manage` response.
 - Extended Management displays open/closed/other ticket and active/inactive panel counts separately from paginated ticket details. No ticket row/transcript content is loaded; bot stats command remains compatible.
-- API/UI tests and API/feature-map docs added. CI/review/merge/production verification pending.
+- API/UI tests and API/feature-map docs added. PR #396 merged; CI #53303305953, Gemini review #53303305983 and post-merge CI #53306509859 passed 7/7; Bot/API/Dashboard production deployment and runtime verification completed.
 - No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
 
-### 2027-01-02 — Part 786 Dashboard single-member moderation (issue #397)
+### 2027-01-02 — Part 786 Dashboard single-member moderation (issue #397, complete)
 - Owner: ChatGPT implementation; branch `feat/part-786-dashboard-live-moderation`.
 - API queues only one durable `moderation_action` job; no direct Discord action from API. Action-specific RBAC is checked before DB access; strict single-target ID, reason, duration and exact confirmation are validated.
 - Dashboard receives action-specific permission flags and exposes one-member moderation controls only for allowed actions. Worker delegates to existing `ModerationService.execute` to revalidate actor/target membership, role hierarchy, Discord permissions, exemptions and RBAC; ambiguous external outcomes remain quarantined.
-- Status: implementation/tests in progress; CI/review/production rollout pending. No bulk targeting, deletion, schema/data reset, paid AI/VM/automation or billing/infrastructure change.
+- PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR and post-merge CI #53308402844 passed 7/7, Gemini review found no actionable findings, and Bot/API/Dashboard Railway verifiers passed. No bulk targeting, deletion, schema/data reset, paid AI/VM/automation or billing/infrastructure change.
+
+
+### Production handoff — Parts 784–786 complete (2027-01-02)
+- Current main/production source: `01314d68c936968286518419cccf7a4f0ac0c142`. PR #394, #396 and #398 merged; post-merge CI #53308402844 passed 7/7.
+- Bot deployment `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` SUCCESS; verifiers Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, API `11a0a603-a003-40f8-a250-f3b7312b1a1b`, Dashboard `31076280-a987-49f6-a014-7079613bdc6b` all VERIFIED. PostgreSQL unchanged; environment 4/4 online, zero warnings/failures/pending work.
+- No destructive DB/Discord actions, deletion, paid Railway Agent/model/VM/automation or billing/infrastructure changes.
