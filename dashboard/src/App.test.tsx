@@ -1058,7 +1058,7 @@ it.each(["filter", "clear"])(
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-    expect(await screen.findByText("No audit events are available for this server.")).toBeInTheDocument();
+    expect(await screen.findByText("member banned")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: action === "filter" ? "Apply filters" : "Clear filters" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
     expect(screen.getByText("No audit events are available for this server.")).toBeInTheDocument();
