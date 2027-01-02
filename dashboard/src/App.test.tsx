@@ -1034,7 +1034,38 @@ describe("Calypsa dashboard", () => {
   });
 
 
-  it("uses an unfiltered cursor after clearing audit filters", async () => {
+  it("treats malformed audit events in the workspace response as an empty history", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(jsonResponse(profile))
+    .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+    .mockResolvedValueOnce(jsonResponse(workspace({
+      audit: { events: { unexpected: true } as never, next_cursor: null }
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+  expect(await screen.findByText("No audit events are available for this server.")).toBeInTheDocument();
+});
+
+it.each(["filter", "clear"])(
+  "treats malformed audit events returned by %s as an empty history",
+  async action => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse(profile))
+      .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+      .mockResolvedValueOnce(jsonResponse(workspace()))
+      .mockResolvedValueOnce(jsonResponse({ events: { unexpected: true }, next_cursor: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+    expect(await screen.findByText("No audit events are available for this server.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: action === "filter" ? "Apply filters" : "Clear filters" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+    expect(screen.getByText("No audit events are available for this server.")).toBeInTheDocument();
+  }
+);
+
+it("uses an unfiltered cursor after clearing audit filters", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
       .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
