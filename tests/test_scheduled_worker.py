@@ -1636,3 +1636,21 @@ async def test_dashboard_member_role_worker_does_not_repeat_existing_assignment(
         "target_user_id": 123, "role_id": 234, "reason": "Idempotent request",
     }, 97)
     assert result == 123
+
+
+@pytest.mark.asyncio
+async def test_dashboard_member_role_worker_rejects_control_characters_before_discord_access():
+    from types import SimpleNamespace
+
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    worker = ScheduledJobWorker(SimpleNamespace(), object())
+    with pytest.raises(SchedulerError, match="payload is invalid"):
+        await worker._execute_role_action(100, {
+            "action": "assign_member",
+            "actor_id": 42,
+            "target_user_id": 123,
+            "role_id": 234,
+            "reason": "Bad\\nreason",
+        }, 98)
