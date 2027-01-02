@@ -895,16 +895,18 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` are SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7` (0 traceback matches/60s), API `11a0a603-a003-40f8-a250-f3b7312b1a1b` (ready, DB connected, HTTP 200), Dashboard `31076280-a987-49f6-a014-7079613bdc6b` (public sign-in entry visible), all VERIFIED.
 - Production environment 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. No schema/data/resource deletion or paid agent/model/VM/automation/billing/infrastructure changes.
 
-## Part 787 in progress — Safe Discord role creation from Extended Management (2027-01-02)
-- Issue #400; branch feat/part-787-dashboard-discord-role-create.
+## ## Part 787 completed — Safe Discord role creation from Extended Management (2027-01-02)
+- Issue #400; PR #401 merged as 08eec335.
 - Adds POST /api/v1/guilds/{guild_id}/discord-roles guarded by roles.manage before DB access. Strict payload: printable name (1–100 chars), optional #RRGGBB, exact CREATE DISCORD ROLE; API queues one role_action job and never calls Discord.
 - Dashboard adds a safe role creation form and capability flag. Worker re-fetches actor/bot/current roles, rechecks RBAC and Discord Manage Roles, rejects duplicate case-insensitive names, serializes creation within the guild worker and creates only a no-permissions/non-hoisted/non-mentionable role. Records discord_role_created audit metadata.
-- Role deletion and manual member-role assignment remain bot-side; no role permissions or position can be set from the Dashboard. Tests/docs added; CI/review/deployment pending. No schema/data reset, deletion, paid agent/model/VM/automation or billing/infrastructure change.
+- Correct Railway service mapping: Bot service Calypsa (26baf8ea), Dashboard service Calypsa Dashboard (3ce88b49), API service Calypsa API (ad7856f0). Correct Part 787 verifiers: Bot bd097470-4259-4da8-ad1c-9daca0e7bc2a, API 21d63b06-e914-47e2-88c4-217c5a01736e, Dashboard public entry 07c85341-43d4-4e42-8954-7431649cb2bf; all passed. Earlier swapped verifier attribution is superseded.
+- No role deletion, permission/position editing, schema/data reset, paid agent/model/VM/automation or billing/infrastructure change.
 
-
-## Part 788 in progress — Dashboard single-member Discord role assignment and revocation (2027-01-02)
-- Issue #402; branch feat/part-788-dashboard-member-role-management.
-- API POST /api/v1/guilds/{guild_id}/discord-roles/assignments requires roles.manage before DB access, accepts only canonical ASCII target/role snowflakes, assign/revoke action, bounded reason and action-specific typed confirmation, then queues one role_action job with max_attempts=1. API never calls Discord.
+## Part 788 completed — Dashboard single-member Discord role assignment and revocation (2027-01-02)
+- Issue #402; PR #403 merged as bb73fdc4789624a4a982bec5c49152f67aa2a853.
+- API POST /api/v1/guilds/{guild_id}/discord-roles/assignments requires roles.manage before DB access, accepts only canonical ASCII target/role snowflakes, assign/revoke action, printable bounded reason and action-specific typed confirmation, then queues one role_action job with max_attempts=1. API never calls Discord.
 - Dashboard adds a one-member/one-role form with explicit action confirmation and guild-switch stale-response protection.
 - Worker re-fetches actor/target/bot/roles, rechecks RBAC, Discord Manage Roles and actor/bot role hierarchy, rejects owner/bot targets and default/managed/out-of-hierarchy roles, serializes per-guild role operations and revalidates under lock. Actual changes create metadata-only audit events; already-satisfied state is a no-op; uncertain outcomes remain delivery_unknown.
-- API/worker/UI tests and API/feature-map docs added. CI/review/merge/production verification pending. No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+- Compatibility fix also rejects control characters in Dashboard moderation reasons at API, UI and worker layers.
+- PR CI 53313707418 and post-merge main CI 53314002363 each passed all 7 jobs; Gemini review found no actionable findings. Railway deployments: Bot be697407-0e54-4714-82f9-2112ef0d58a3, API f20762b6-60f9-405a-a31c-e42e2f1a78ff, Dashboard 247c6716-59e8-4ae4-93dc-3f3f0356f0c8; verifiers 2ad6f2b0-fa1c-468a-8f91-ae96a56a61b4, 78f8ad52-b681-469f-84fa-6aaca09bbb1c, 992be69d-42e2-4fcd-8e1d-aac108f95423 all VERIFIED. All 4 services online; PostgreSQL unchanged.
+- No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
