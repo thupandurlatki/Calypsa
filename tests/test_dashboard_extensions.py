@@ -643,6 +643,30 @@ def test_community_serializer_includes_guild_invite_attributions():
 
 
 
+def test_community_serializer_includes_ticket_panel_metadata_without_ticket_content():
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+    from calypsa.dashboard_extensions import _serialize_community
+
+    panel = SimpleNamespace(
+        id=12, channel_id=123456789012345678, message_id=223456789012345678,
+        created_by=323456789012345678, is_active=True,
+        created_at=datetime(2027, 1, 2, tzinfo=UTC),
+    )
+    payload = _serialize_community(None, [], [], [], [], [], [], [], ticket_panels=[panel])
+    assert payload["ticket_panels"] == [{
+        "id": 12,
+        "channel_id": "123456789012345678",
+        "message_id": "223456789012345678",
+        "created_by": "323456789012345678",
+        "is_active": True,
+        "created_at": "2027-01-02T00:00:00+00:00",
+    }]
+    assert "transcript" not in str(payload["ticket_panels"]).lower()
+    assert "content" not in payload["ticket_panels"][0]
+
+
+
 def test_invite_account_age_signal_uses_join_time_and_exact_seven_day_boundary():
     from datetime import UTC, datetime
     from types import SimpleNamespace
