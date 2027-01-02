@@ -774,3 +774,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Added tests for invalid initial audit cursors and a repeated cursor on an appended audit page.
 - Part 775 production baseline is `bf4a6e776a53b892cb3edadbf64653ca0d051423`; Bot/API/Dashboard deployments reported SUCCESS and PostgreSQL remains unchanged. Part 776 is unmerged and not production-deployed pending CI.
 - No data/schema/migration, secrets/variables, deletion, billing or infrastructure changes. No paid agent/model/VM/automation dispatch.
+
+
+## Part 776 production closeout — authoritative snapshot (2027-01-02)
+- This entry supersedes earlier Part 776 implementation-handoff statements that it was unmerged or not production-deployed, and supersedes older rollout-pending notes for Parts 767–775.
+- Part 776 PR #372 merged as `59178665e917fe27cb20bc963d020121a83c14c9`. Dashboard now validates audit-history cursors from initial workspace data, filter/clear responses and appended pages with a shared positive-safe-integer normalizer. Appended cursors must strictly decrease; invalid, equal or increasing cursors stop pagination without discarding loaded events. The same normalizer is used for Part 775 moderation pagination.
+- PR CI run `53237457148` and post-merge CI run `53237742721` each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard 139 tests/build, security-quality and container builds passed. CI shows existing dependency/framework deprecation warnings; no new actionable warning or failure.
+- Railway production app commit `59178665e917fe27cb20bc963d020121a83c14c9`: Bot deployment `25e6c392-d6ef-4cab-8470-e5e3c8715508`, API `2d75c85e-6061-4156-ba89-fd94bfc63682`, Dashboard `b9281ea3-3269-4b0d-83c0-a2dfca52bb39`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. API readiness returned HTTP 200 and database connected; Dashboard sign-in entry point rendered; Bot verifier matched zero Python tracebacks over 60 seconds. Final environment check: all four services online, one replica each, zero warnings/criticals/recent failures.
+- No schema/migration/data changes, deletion, secrets/variables, billing, services/volumes or infrastructure mutation. No paid agent/model/VM/automation dispatch.

@@ -825,3 +825,10 @@ No data, backups, branches, services or database records deleted.
 - Reused the normalizer for Part 775 moderation pagination to keep cursor rules consistent.
 - Added Dashboard regressions for invalid initial audit cursors and repeated cursors on appended pages. PR/post-merge CI and Railway rollout remain pending.
 - No schema/data changes, deletion, secrets/variables, billing or infrastructure mutation.
+
+
+## Part 776 — production release closeout (2027-01-02)
+- Part 776 PR #372 merged as `59178665e917fe27cb20bc963d020121a83c14c9`. The shared `normalizeHistoryCursor` validates audit and moderation cursors at all entry points; appended cursors must strictly decrease. Invalid/equal/increasing cursors stop pagination safely.
+- PR CI `53237457148` and post-merge CI `53237742721` passed 7/7 jobs. Python 3.11–3.13 each 1,641 passed/44 skipped; PostgreSQL restore integration, Dashboard 139 tests/build, security-quality and container builds passed. Gemini and Nemotron independent reviews found no actionable findings after appended-page regression coverage was added.
+- Railway production deployments for app commit `59178665e917fe27cb20bc963d020121a83c14c9`: Bot `25e6c392-d6ef-4cab-8470-e5e3c8715508`, API `2d75c85e-6061-4156-ba89-fd94bfc63682`, Dashboard `b9281ea3-3269-4b0d-83c0-a2dfca52bb39`; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. API ready/database connected, Dashboard sign-in entry point verified, Bot zero traceback matches/60s. All 4 services online, one replica each, zero warnings/criticals/recent failures.
+- README Phase 16 release marker advances through Part 776 after checklist completion. No schema/data/secrets/billing/infrastructure changes or deletions.

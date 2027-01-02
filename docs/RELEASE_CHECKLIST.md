@@ -2101,5 +2101,6 @@ Use this checklist for every production release. CI success and production appro
 - [x] Shared positive-safe-integer cursor normalization for audit and moderation history.
 - [x] Validate workspace, filter/clear and appended audit cursor metadata; stop on invalid or non-decreasing cursors.
 - [x] Add invalid initial cursor and repeated-page regressions.
-- [ ] PR CI and post-merge CI pass on Python 3.11–3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds.
-- [ ] Merge to main, deploy latest main to existing Railway Bot/API/Dashboard services and verify runtime health.
+- [x] PR CI and post-merge CI passed 7/7 jobs: Python 3.11–3.13 (1,641 passed, 44 skipped each), PostgreSQL restore integration, Dashboard tests/build (139 tests), security-quality and container builds.
+- [x] Merged to main as `59178665e917fe27cb20bc963d020121a83c14c9`; deployed to Railway Bot/API/Dashboard. API `/health/ready` returned HTTP 200 with database connected; Dashboard Discord sign-in entry point rendered; Bot had zero Python traceback matches over 60 seconds.
+- [x] Final production status: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures. PostgreSQL unchanged.
