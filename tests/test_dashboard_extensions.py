@@ -1399,3 +1399,118 @@ def test_dashboard_ticket_panel_publish_requires_community_manage_before_databas
     with TestClient(app) as client:
         response = client.post("/api/v1/guilds/100/community/ticket-panels", json={"channel_id": "123"})
     assert response.status_code == 403
+
+
+def test_dashboard_ticket_inventory_is_guild_scoped_paginated_and_metadata_only(monkeypatch):
+    from contextlib import asynccontextmanager
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    captured = {}
+    async def list_tickets_page(self, guild_id, *, limit, page, status, opener_id):
+        captured.update({
+            "guild_id": guild_id, "limit": limit, "page": page,
+            "status": status, "opener_id": opener_id,
+        })
+        return [SimpleNamespace(
+            id=12, channel_id=123, opener_id=456, status="closed",
+            closed_by=789, created_at=datetime(2027, 1, 1, tzinfo=UTC),
+            closed_at=datetime(2027, 1, 2, tzinfo=UTC), has_transcript=True,
+        )], True
+
+    monkeypatch.setattr(CommunityWorkflowService, "list_tickets_page", list_tickets_page)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/guilds/100/community/tickets?limit=10&page=2&status=closed&member_id=123456789012345678"
+        )
+
+    assert response.status_code == 200
+    assert captured == {
+        "guild_id": 100, "limit": 10, "page": 2, "status": "closed",
+        "opener_id": 123456789012345678,
+    }
+    payload = response.json()
+    assert payload == {
+        "items": [{
+            "id": 12, "channel_id": "123", "opener_id": "456", "status": "closed",
+            "closed_by": "789", "created_at": "2027-01-01T00:00:00+00:00",
+            "closed_at": "2027-01-02T00:00:00+00:00", "has_transcript": True,
+        }],
+        "limit": 10, "page": 2, "status": "closed",
+        "member_id": "123456789012345678", "has_more": True,
+    }
+    assert "transcript" not in payload["items"][0]
+    assert "PRIVATE" not in str(payload)
+
+
+def test_dashboard_ticket_inventory_requires_community_manage_before_database_access():
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized ticket inventory must not access the database")
+            yield None
+
+    async def access(_request, guild_id, requested):
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community/tickets")
+    assert response.status_code == 403
+
+
+def test_dashboard_ticket_inventory_rejects_invalid_query_values_before_database_access():
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("invalid ticket inventory query must not access the database")
+            yield None
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        invalid = [
+            "?limit=0", "?limit=26", "?page=0", "?page=1001",
+            "?status=unknown", "?member_id=not-a-snowflake",
+        ]
+        for query in invalid:
+            response = client.get("/api/v1/guilds/100/community/tickets" + query)
+            assert response.status_code == 422
