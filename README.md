@@ -2911,3 +2911,11 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Worker re-fetches operator, target, bot and live roles; rechecks Calypsa RBAC, Discord Manage Roles and actor/bot hierarchy; serializes role actions per guild; and records metadata-only audit events. Already-satisfied state is a no-op; uncertain Discord outcomes are quarantined and never replayed.
 - Compatibility pass also hardened Dashboard moderation reasons against control characters; existing bot prefix/slash and role-panel flows remain unchanged.
 - PR #403 merged as bb73fdc4; PR and post-merge CI each passed all 7 jobs; Gemini review found no actionable findings. Correctly targeted Railway Bot/API/public Dashboard verifiers all passed. No role deletion, permission/position mutation, bulk targeting, schema migration, data reset, deletion or paid agent/billing/infrastructure change.
+
+
+### Part 789 — Dashboard live Discord role picker (implementation in progress)
+
+- Extended Management reuses the existing `roles.manage`-protected safe role catalog for single-member role assignment/revocation.
+- Operators can filter role names and select from an accessible native list showing role color and position; only the selected role ID is submitted to the existing durable queue endpoint.
+- The catalog loads on demand and refreshes when the operations panel is reopened/refreshed. Empty/error/loading states are isolated from other operations, and stale guild responses are discarded.
+- No new write route, role deletion, permission/position mutation or bulk assignment. CI, review, merge and production verification pending.
