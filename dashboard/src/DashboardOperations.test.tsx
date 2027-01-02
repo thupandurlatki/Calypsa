@@ -616,12 +616,20 @@ describe("DashboardOperations", () => {
   });
 
 
-  it("queues one confirmed Discord member-role assignment through the bot worker", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({
-      job_id: 91, status: "queued", action: "assign",
-      target_user_id: "123456789012345678",
-      role_id: "234567890123456789", queued: true
-    }, 202));
+  it("loads a searchable live role catalog and submits the selected role ID", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [
+        { id: "234567890123456789", name: "Community Helper", position: 4, color: 5793266 },
+        { id: "345678901234567890", name: "Moderator", position: 8, color: 0 }
+      ] });
+      if (url.endsWith("/discord-roles/assignments")) return jsonResponse({
+        job_id: 91, status: "queued", action: "assign",
+        target_user_id: "123456789012345678",
+        role_id: "234567890123456789", queued: true
+      }, 202);
+      return jsonResponse({});
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     render(<DashboardOperations
@@ -633,16 +641,20 @@ describe("DashboardOperations", () => {
     />);
     fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
     expect(await screen.findByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      "/api/v1/guilds/123456/roles/catalog", expect.anything()
+    ));
+    expect(await screen.findByRole("option", { name: /Community Helper/ })).toBeInTheDocument();
 
+    fireEvent.change(screen.getByLabelText("Search Discord roles"), { target: { value: "moder" } });
+    expect(screen.getByRole("option", { name: /Moderator/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Community Helper/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search Discord roles"), { target: { value: "helper" } });
+    fireEvent.change(screen.getByLabelText("Discord role"), { target: { value: "234567890123456789" } });
     fireEvent.change(screen.getByLabelText("Target Discord member ID"), {
       target: { value: "123456789012345678" }
     });
-    fireEvent.change(screen.getByLabelText("Discord role ID"), {
-      target: { value: "234567890123456789" }
-    });
-    fireEvent.change(screen.getByLabelText("Discord role change action"), {
-      target: { value: "assign" }
-    });
+    fireEvent.change(screen.getByLabelText("Discord role change action"), { target: { value: "assign" } });
     fireEvent.change(screen.getByLabelText("Reason (1–1,000 characters)"), {
       target: { value: "Promoted to community helper" }
     });
@@ -665,6 +677,27 @@ describe("DashboardOperations", () => {
       })
     ));
     expect(await screen.findByText(/queued as job #91/)).toBeInTheDocument();
+  });
+
+  it("isolates an empty or failed role catalog from other Dashboard operations", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/roles/catalog")) {
+        return new Response(JSON.stringify({ detail: "Discord role catalog is unavailable." }), {
+          status: 503, headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (String(input).endsWith("/scheduled-jobs")) return jsonResponse({ jobs: [], health: null });
+      return jsonResponse({ backups: [], requests: [] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardOperations
+      {...defaultProps} canManageBackups={false} canManageAutomation={false}
+      canSchedule={false} canManageDiscordRoles
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText("Discord role catalog is unavailable.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Load server operations" })).toBeInTheDocument();
   });
 
 
