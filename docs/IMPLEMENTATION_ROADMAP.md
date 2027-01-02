@@ -7264,3 +7264,10 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Add a regression assertion to the asynchronous guild-selection test; verify Dashboard CI output has zero duplicate-key warnings.
 - [x] Merge PR #360 as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed all 7/7 jobs.
 - [ ] Deploy the Dashboard fix with the pending Parts 767–770 application changes and verify runtime behavior when Railway free/trial deployments resume.
+
+
+### Part 772 — README milestone reconciliation
+- [x] Align README's Phase 16 implementation marker with Parts 767–771 already merged and CI-verified in `main`.
+- [x] Explicitly distinguish merged/CI-verified source from production release; Parts 767–771 remain pending Railway rollout and runtime verification.
+- [x] Correct Part 770 follow-up attribution: PR #358 `1225114820eee10163f177feb981133ba5a020a3`; PR #359 `8b921e9e17d5669756c9adfafddf27efa7d636fe`; Part 771 PR #360 `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`.
+- [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume. No paid upgrade or infrastructure workaround.
