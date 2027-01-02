@@ -643,6 +643,67 @@ def test_community_serializer_includes_guild_invite_attributions():
 
 
 
+@pytest.mark.asyncio
+async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bounded(monkeypatch):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community import CommunityService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    captured = {"statements": [], "permissions": None}
+
+    class Rows:
+        def all(self):
+            return []
+
+    class Session:
+        async def get(self, _model, _key):
+            return None
+
+        async def scalars(self, statement):
+            captured["statements"].append(statement)
+            return Rows()
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield Session()
+
+    async def leaderboard(self, _guild_id, limit=10):
+        assert limit == 10
+        return []
+
+    monkeypatch.setattr(CommunityService, "top_invite_leaderboard", leaderboard)
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        captured["permissions"] = requested
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community")
+
+    assert response.status_code == 200
+    assert captured["permissions"] == ("community.manage",)
+    assert response.json()["ticket_panels"] == []
+    panel_queries = [
+        statement for statement in captured["statements"]
+        if "community_ticket_panels" in str(statement)
+    ]
+    assert len(panel_queries) == 1
+    sql = str(panel_queries[0])
+    assert "community_ticket_panels.guild_id" in sql
+    assert "ORDER BY community_ticket_panels.created_at DESC, community_ticket_panels.id DESC" in sql
+    assert "LIMIT" in sql
+    assert "transcript" not in sql.lower()
+
+
+
 def test_community_serializer_includes_ticket_panel_metadata_without_ticket_content():
     from datetime import UTC, datetime
     from types import SimpleNamespace
