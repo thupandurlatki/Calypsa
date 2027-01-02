@@ -2090,3 +2090,9 @@ Use this checklist for every production release. CI success and production appro
 - [x] Dashboard test/build passed; CI log inspection confirmed zero duplicate-key warnings.
 - [x] PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
 - [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume; keep PostgreSQL and billing/infrastructure unchanged.
+
+
+## Part 772 — README release marker reconciliation
+- [x] README Phase 16 implementation marker aligned through Part 771; production release state remains explicitly pending for Parts 767–771.
+- [x] Corrected Part 770 follow-up PR/merge attribution and recorded successful CI for PR #359 and Part 771 PR #360.
+- [ ] Deploy Parts 767–771 and complete Bot/API/Dashboard runtime verification when Railway resumes free/trial deployments; no plan/billing changes.
