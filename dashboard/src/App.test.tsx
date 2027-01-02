@@ -254,6 +254,30 @@ describe("Calypsa dashboard", () => {
     }
   );
 
+  it.each([-1, 95, 1.5])(
+    "stops audit pagination when an appended cursor is invalid or does not advance (%s)",
+    async (nextCursor) => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(jsonResponse(profile))
+        .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+        .mockResolvedValueOnce(jsonResponse(workspace()))
+        .mockResolvedValueOnce(jsonResponse({
+          events: [
+            { id: 90, event_type: "role_updated", actor_id: "123", target_id: "789", details: {}, created_at: "2026-12-20T11:00:00Z" }
+          ],
+          next_cursor: nextCursor
+        }));
+      vi.stubGlobal("fetch", fetchMock);
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+      expect(await screen.findByText("member banned")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Load more audit events" }));
+      expect(await screen.findByText("role updated")).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Audit events" }).querySelectorAll("li")).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: "Load more audit events" })).not.toBeInTheDocument();
+    }
+  );
+
   it("initializes an unconfigured server from the Dashboard and enables Calypsa", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse(profile))
