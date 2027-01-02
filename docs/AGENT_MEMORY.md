@@ -791,3 +791,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Added parameterized invalid-cursor regressions and malformed-cases regression. First CI attempt exposed test setup racing the guild workspace load; tests were corrected to wait for the moderation-history empty state before clicking Clear filters. Re-run CI on updated head.
 - Part 775 verification issue #370 remained open despite its PR/CI/production evidence already being complete; Part 777 documentation closeout will reconcile and close it after the final production release.
 - No schema/data/migration, deletion, secrets/variables, billing or infrastructure changes; no paid agent/model/VM/automation dispatch.
+
+
+## Part 777 production closeout — authoritative snapshot (2027-01-02)
+- Part 777 PR #374 merged as `75139090292e409e2eb510de82ee69d81c9d798d`. Fixed the missed moderation clear-filter cursor ingress by applying shared `normalizeHistoryCursor()`; malformed moderation `cases` and audit `events` collections from workspace, filter and clear responses are normalized to empty arrays before rendering.
+- Added regression coverage for moderation cursors `-1`, fractional, unsafe integer and string values; malformed case collection; malformed audit events in workspace/filter/clear responses. Dashboard tests now total 147 passed across 6 files.
+- PR CI #53239926996 and post-merge CI #53240198118 each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped); PostgreSQL restore integration, Dashboard 147 tests/build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings after final review.
+- Railway production app commit `75139090292e409e2eb510de82ee69d81c9d798d`: Bot `5526ef67-c5ab-4876-aee1-86ed155aad25`, API `acacdef4-ea9b-45e8-a754-7e9129cc9bd6`, Dashboard `bc8dcb66-baac-4154-8e25-cd3dfea5a7da`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. API readiness HTTP 200/database connected in 751 ms; Dashboard sign-in entry point visible; Bot zero Python traceback matches over 60 seconds.
+- Final environment: 4/4 services online, one replica each, zero warnings/criticals/recent failures, no pending deployments. No schema/data/migration, secrets/variables, billing, service/volume or infrastructure changes; no deletion or paid agent dispatch.
+- Part 775 verification follow-up issue #370 closed as completed with its original CI/deployment evidence. README Phase 16 release marker advances through Part 777.
