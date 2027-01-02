@@ -7217,66 +7217,53 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 ### Part 767 — Harden audit delivery diagnostics
+- [x] Normalize failure categories, HTTP status labels, outbox statuses and attempt outcomes to documented bounded labels in API and Dashboard output.
+- [x] Validate diagnostics result/history shapes, support ORM and mapping rows, sort newest-first and cap serialized history at 20; return generic 503 for malformed/service failures without leaking payloads or internal exceptions.
+- [x] Add API/UI/service regressions for unknown values, malformed results, 404/503 behavior, permission boundaries and payload non-disclosure.
+- [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each 1,641 passed (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings.
+- [x] Deployed and runtime-verified as part of the Part 773 production release; see Part 774 for the latest deployment IDs and verifier evidence.
 
-- [x] Add a documented allowlist for failure categories and bounded HTTP status labels; sanitize failed rows, statistics maps and per-notification diagnostics in the API.
-- [x] Normalize outbox statuses and attempt outcomes to known labels or `unknown`; apply the same defensive category/status/outcome filtering in the Dashboard before rendering.
-- [x] Validate diagnostics result/history shape, support ORM and mapping records, sort newest-first, and cap serialized attempt history at 20.
-- [x] Convert diagnostics SQLAlchemy errors and malformed service results to a generic 503; retain 404 for missing or non-failed rows and `logs.view` authorization.
-- [x] Add API/UI regressions for unknown categories, statuses and outcomes, HTTP category bounds, mixed history shapes, newest-first top 20, malformed results, generic 503 and no raw exception leakage.
-- [x] PR CI #53139998726 and post-merge CI #53140266091 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
-- [x] Gemini and Nemotron advisory reviews found no actionable findings.
-- [x] Production rollout and API/Dashboard runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
+### Part 768 — Dashboard Operations guild isolation
+- [x] Reset guild-scoped operations data, drafts, previews and one-time restore authorization when the selected guild changes.
+- [x] Guard asynchronous loads so stale responses from an earlier guild or superseded refresh cannot overwrite current state.
+- [x] Preserve lazy loading, per-guild API URLs and existing permission checks; add guild-switch and delayed-response regressions.
+- [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each 1,641 passed (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini/Nemotron reviews found no actionable findings.
+- [x] Deployed and runtime-verified as part of the Part 773 production release; see Part 774 for the latest deployment IDs and verifier evidence.
 
+### Part 769 — Dashboard Operations in-flight action isolation
+- [x] Guard asynchronous backup, scheduled-job and moderation case-note actions with selected guild ID and monotonic guild-generation token.
+- [x] Ignore stale success/error/finalizer updates from old guild generations; invalidate pending operations on guild switch/unmount and reset busy state.
+- [x] Preserve original guild-scoped request URLs, permissions, restore confirmation and no-auto-replay semantics; add late-response and A→B→A regressions.
+- [x] PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`; PR CI #53151795760 passed 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings.
+- [x] Deployed and runtime-verified as part of the Part 773 production release; see Part 774 for the latest deployment IDs and verifier evidence.
 
-### Part 768 — Dashboard operations guild isolation
+### Part 770 — Release documentation reconciliation
+- [x] Reconcile README milestone metadata, Dashboard isolation summary, roadmap and shared agent handoff after Part 769.
+- [x] PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed 7/7 jobs.
+- [x] Earlier free/trial deployment pause was lifted before the Part 773 production release; the old blocked-deploy status is historical and superseded by Parts 773–774.
 
-- [x] Reset all guild-scoped operations data, drafts and restore authorization when the selected guild changes.
-- [x] Guard asynchronous operations loads with a generation token so responses from an earlier guild or superseded refresh cannot overwrite current state.
-- [x] Preserve lazy loading, per-guild API URLs, permission-scoped requests and existing operation mutation behavior.
-- [x] Add Dashboard regressions for switching guilds and out-of-order responses.
-- [x] PR CI #53146571383 and post-merge CI #53147018449 passed all 7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container checks passed. Gemini and Nemotron reviews found no actionable findings.
-- [x] Production rollout and API/Dashboard runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. - Production rollout and runtime verification completed on `dd98cb6f1810e0dc0112ebbef4156912662b3322`: Bot deployment `8b46f279-54bb-4be5-9bdb-f52f7ce7081a` / verifier `039eff1d-ec67-4834-86ec-7d737f23be40` (0 traceback matches over 60s); API deployment `3793b7f9-d541-4b88-b84b-03787fc7cac9` / verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc` (private `/health/ready` HTTP 200, database connected, 734 ms); Dashboard deployment `0da7a518-8370-4808-b9a5-5adcdd6e216f` / verifier `7053a169-ec58-4cdc-9f82-1524eccaefde` (browser confirmed dashboard title and Discord sign-in entry point).
+### Part 771 — Dashboard duplicate React key fix
+- [x] Use distinct stable guild-scoped key namespaces for sibling Dashboard Operations and Dashboard Extensions panels; preserve the GuildAvatar key.
+- [x] Add a regression assertion for duplicate-key console warnings; Dashboard CI logs confirmed zero duplicate-key warnings.
+- [x] PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs.
+- [x] Deployed and runtime-verified as part of the Part 773 production release; see Part 774 for the latest deployment IDs and verifier evidence.
 
+### Part 772 — Moderation-case pagination deduplication and release-marker reconciliation
+- [x] Deduplicate moderation cases by stable numeric ID within each API page and across appended pages, preserving current order, cursor, filters, guild isolation and request-generation guards.
+- [x] Add overlapping-page regression coverage (repeated case ID plus new case ID); ensure the repeated case is rendered once and the new case is appended.
+- [x] Implementation PR #362 merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed 7/7 jobs. Gemini/Nemotron advisory review feedback was checked against code and fixtures; no actionable findings remained.
+- [x] Closeout documentation from the originally open PR #363 is incorporated here; its outdated free/trial rollout blocker is superseded by Parts 773–774.
+- [x] Production rollout and runtime verification completed with Parts 767–771; see Part 774 for the latest production deployment and verifier evidence.
 
-### Part 769 — Dashboard Operations action isolation (merged; production rollout pending)
+### Part 773 — Production rollout and runtime verification
+- [x] Deploy Parts 767–771 to the existing Railway production Bot, API and Dashboard services; PostgreSQL remains unchanged.
+- [x] Initial release commit `dd98cb6f1810e0dc0112ebbef4156912662b3322` deployed successfully; documentation closeout commit `34f1052af54f1b3778d273c6464e843905dbe939` was subsequently deployed to all three application services.
+- [x] Bot, API and Dashboard runtime verifiers passed; latest deployment-specific verifier evidence is recorded under Part 774.
+- [x] Final environment checks reported 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
 
-- Issue #356 / branch `fix/part-769-dashboard-operations-action-isolation`.
-- Extend Part 768's guild-switch isolation from background refreshes to every in-flight Dashboard Operations action: backup create/preview/restore, scheduled-job create/cancel/review/retry/resolve, and moderation case-note read/write/refresh.
-- A guild-generation guard now prevents stale success, error and finalizer paths from mutating the newly selected server's UI or an unmounted component. Guild changes and effect cleanup invalidate pending actions and clear the shared busy state. Submitted requests remain scoped to the original guild and are neither cancelled nor automatically replayed.
-- Added regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway production rollout and runtime verification remain pending. No schema/migration, command, RBAC, audit worker, data deletion or infrastructure change.
-
-
-## Part 770 — Release documentation reconciliation
-
-- [x] Reconcile README milestone metadata with the completed Part 769 implementation.
-- [x] Document Part 768 guild-switch isolation and Part 769 in-flight action isolation in the Dashboard milestone summary.
-- [x] Remove the duplicate unchecked Railway rollout item while preserving the single production-verification requirement.
-- [x] Record the verified production baseline separately from merged/CI-verified application changes; production currently runs the Part 766 application commit, while Parts 767–769 await rollout.
-- [x] PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs. Gemini/Nemotron reviews reported no actionable findings.
-- [x] Attempted latest-commit deployment for the existing Bot/API/Dashboard services; Railway rejected all three with `Deploys on free and trial plans are paused temporarily. Please try again later.`
-- [x] Rechecked production: Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged; 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
-- [ ] Deploy Parts 767–769 and verify API/Dashboard/Bot runtime when Railway resumes free/trial deployments; do not change plan, billing or infrastructure.
-
-
-### Part 771 — Fix duplicate React keys in Dashboard panel siblings
-- [x] Confirm the source of repeated React warnings: `DashboardOperations` and `DashboardExtensions` were sibling children using the same raw guild ID as their React key.
-- [x] Give each sibling a stable, distinct guild-scoped key namespace; preserve the `GuildAvatar` key because it was not the collision source.
-- [x] Add a regression assertion to the asynchronous guild-selection test; verify Dashboard CI output has zero duplicate-key warnings.
-- [x] Merge PR #360 as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed all 7/7 jobs.
-- [ ] Deploy the Dashboard fix with the pending Parts 767–770 application changes and verify runtime behavior when Railway free/trial deployments resume.
-
-
-### Part 772 — README milestone reconciliation
-- [x] Document Parts 767–771 as merged and CI-verified in `main`, separately from production release.
-- [x] Keep README's Phase 16 release marker at Part 766 while Parts 767–771 retain open Railway rollout/runtime verification checklist items.
-- [x] Correct Part 770 follow-up attribution: PR #358 `1225114820eee10163f177feb981133ba5a020a3`; PR #359 `8b921e9e17d5669756c9adfafddf27efa7d636fe`; Part 771 PR #360 `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`.
-- [x] Deployed Parts 767–771 and verified Bot/API/Dashboard runtime on commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`; no paid upgrade or infrastructure workaround.
-
-
-### Part 773 — Production closeout for Parts 767–772
-- [x] Deploy merged Parts 767–771 to the existing Railway production Bot, API and Dashboard services from main commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`.
-- [x] Bot runtime verifier `039eff1d-ec67-4834-86ec-7d737f23be40`: zero traceback matches over 60 seconds.
-- [x] API readiness verifier `dd1753bc-9902-4d1b-8654-fd538dfbc0fc`: private `/health/ready` returned HTTP 200, `database=connected`, 734 ms.
-- [x] Dashboard browser verifier `7053a169-ec58-4cdc-9f82-1524eccaefde`: title and Discord sign-in entry point visible.
-- [x] Final Railway health: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work; PostgreSQL unchanged.
-- [x] Part 772 documentation correction and Phase 16 release marker reconciled; PR CI #53229651708 and post-merge CI #53229891788 passed all 7/7 jobs; Python 3.11/3.12/3.13 each 1,641 passed, 44 skipped; PostgreSQL integration, Dashboard tests/build, security-quality and container builds passed; Gemini/Nemotron review workflows passed.
+### Part 774 — Production status reconciliation and documentation integrity
+- [x] Reconcile stale blocked-deployment notes and duplicated/malformed Part 767–773 entries across README, roadmap, release checklist and shared agent handoff.
+- [x] Record the previously open Part 772 pagination-deduplication closeout from merged PR #362, including CI and review evidence.
+- [x] Verify latest production Bot/API/Dashboard deployments and runtime behavior; preserve PostgreSQL and all existing infrastructure.
+- [x] Ensure roadmap part headings are unique/increasing and README Phase 16 marker equals the latest fully completed release-checklist part.
+- [x] No application code, schema/data, secrets/variables, billing, service/volume or infrastructure mutation; no deletion or paid agent dispatch.
