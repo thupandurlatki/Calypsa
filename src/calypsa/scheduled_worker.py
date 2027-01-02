@@ -91,6 +91,7 @@ class ScheduledJobWorker:
         }
         self._stopping = asyncio.Event()
         self._last_retention_cleanup = 0.0
+        self._discord_role_create_locks: dict[int, asyncio.Lock] = {}
 
     def register(self, job_type: str, handler: JobHandler) -> None:
         """Register a trusted handler at startup; never from job payload data."""
@@ -343,8 +344,6 @@ class ScheduledJobWorker:
         guild = self.bot.get_guild(guild_id)
         if guild is None:
             raise SchedulerError("The target server is no longer available to Calypsa.")
-        if any(role.name.casefold() == name.casefold() for role in guild.roles):
-            raise SchedulerError("A Discord role with this name already exists.")
         bot_user = self.bot.user
         if bot_user is None:
             raise SchedulerError("Calypsa's Discord identity is not ready.")
@@ -367,33 +366,39 @@ class ScheduledJobWorker:
             raise SchedulerError("The dashboard operator needs Discord Manage Roles permission.")
         if not bot_member.guild_permissions.manage_roles or bot_member.top_role is None:
             raise SchedulerError("Calypsa needs Discord Manage Roles permission and a manageable role position.")
-        if any(role.name.casefold() == name.casefold() for role in guild.roles):
-            raise SchedulerError("A Discord role with this name already exists.")
-        created = await guild.create_role(
-            name=name,
-            permissions=discord.Permissions.none(),
-            colour=discord.Colour(color),
-            hoist=False,
-            mentionable=False,
-            reason=f"Dashboard Discord role creation by {actor} ({actor_id})",
-        )
-        async with self.database.session() as session:
-            session.add(AuditLogEntry(
-                guild_id=guild_id,
-                event_type="discord_role_created",
-                actor_id=actor_id,
-                target_id=int(created.id),
-                details={
-                    "job_id": job_id,
-                    "role_name": created.name,
-                    "color": int(created.colour.value),
-                    "permissions": 0,
-                    "hoist": False,
-                    "mentionable": False,
-                },
-            ))
-            await session.commit()
-        return int(created.id)
+        lock = self._discord_role_create_locks.setdefault(guild_id, asyncio.Lock())
+        async with lock:
+            try:
+                current_roles = await guild.fetch_roles()
+            except discord.HTTPException:
+                raise SchedulerError("Calypsa could not inspect the current Discord role list.") from None
+            if any(role.name.casefold() == name.casefold() for role in current_roles):
+                raise SchedulerError("A Discord role with this name already exists.")
+            created = await guild.create_role(
+                name=name,
+                permissions=discord.Permissions.none(),
+                colour=discord.Colour(color),
+                hoist=False,
+                mentionable=False,
+                reason=f"Dashboard Discord role creation by {actor} ({actor_id})",
+            )
+            async with self.database.session() as session:
+                session.add(AuditLogEntry(
+                    guild_id=guild_id,
+                    event_type="discord_role_created",
+                    actor_id=actor_id,
+                    target_id=int(created.id),
+                    details={
+                        "job_id": job_id,
+                        "role_name": created.name,
+                        "color": int(created.colour.value),
+                        "permissions": 0,
+                        "hoist": False,
+                        "mentionable": False,
+                    },
+                ))
+                await session.commit()
+            return int(created.id)
 
     async def _execute_role_action(self, guild_id: int, payload: dict[str, object], job_id: int) -> int:
         if payload.get("action") == "create":
