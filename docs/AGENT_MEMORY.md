@@ -827,9 +827,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Issue #172 remains open because Railway Cloud Agent dispatch is billable and blocked by the previous HTTP 402 usage limit. Do not bypass via CLI/API or enable paid automation.
 
 
-## Part 780 implementation handoff (2027-01-02)
-- Issue #381 / PR pending / branch `feat/part-780-dashboard-ticket-panel-pagination`.
-- Scope: add a read-only `community.manage`-protected paginated API endpoint using `CommunityWorkflowService.list_ticket_panels_page`, plus Dashboard Previous/Next controls and `all`/`active`/`inactive` filtering.
-- API response is metadata-only and bounded (limit 1–25, page 1–1000); existing service provides guild isolation, newest-first ordering and `has_more` lookahead. No schema migration or ticket lifecycle mutation.
-- API and Dashboard tests are being added. Do not advance README Phase 16 marker beyond Part 779 until CI, merge, Railway deployment and runtime checks all pass.
-- No deletions, destructive DB operations, paid Railway agents, VMs or automation.
+## Part 780 production closeout (2027-01-02)
+- Issue #381 closed by PR #382. PR branch `feat/part-780-dashboard-ticket-panel-pagination`; squash merge commit `0874130b4bad617bfc7953bed5ae221e4f1385af` on `main`.
+- Added a read-only guild-scoped `community.manage`-protected paginated ticket-panel API using `CommunityWorkflowService.list_ticket_panels_page`; query bounds are limit 1–25/page 1–1000 with `all`/`active`/`inactive` filtering. Response exposes only six panel metadata fields and pagination metadata.
+- Dashboard Community management now loads the authoritative first page, supports Previous/Next and status filters, and handles stale requests, loading, errors, empty pages and malformed payloads. Publishing/deactivation remain bot-only; no schema migration or ticket lifecycle mutation.
+- PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs. Gemini review on the merged PR head reported no actionable findings. Nemotron workflow completed but emitted an incomplete generated comment; do not treat it as a clean review approval.
+- Railway deployments for merged SHA: Dashboard `b5af5ecb-7346-4cc7-a183-e65db4759b5c` (service `3ce88b49-2957-4c88-bb95-23c92ee1d79d`), API `1b6a3df8-b14f-49d3-9d19-784a60b21995` (service `ad7856f0-71a1-451c-8ac7-e87195e58bfb`), Bot `33108e91-1aa6-4716-aa60-3859f1591218` (service `26baf8ea-2957-4c88-bb95-23c92ee1d79d`); PostgreSQL unchanged. Corrected runtime verifiers: Bot `fcc9ddb7-58d4-44e6-b789-2f3eb1b7f1f1` VERIFIED (0 traceback matches/60s); API `12120e18-18dd-4f33-b978-7e088351c347` VERIFIED (private `/health/ready` 200, database connected, 768 ms); Dashboard `19fbd167-5564-4317-bb18-56ec2ca25221` VERIFIED (public dashboard displays `Connect your Discord account` and `Continue with Discord`). Final environment 4/4 online, no warnings/criticals/recent failures, no pending work.
+- An initial Dashboard verifier used an incorrect body-text assertion for the document title and a stale service mapping; corrected verifiers against the live Dashboard service passed. This was a verifier configuration issue, not an application failure.
+- No data/schema changes, deletions, secret/variable changes, paid Railway agent/VM/automation dispatch, or billing/infrastructure changes.
