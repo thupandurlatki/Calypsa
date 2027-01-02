@@ -2240,3 +2240,19 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Bot/API/Dashboard Railway verifiers pass.
 - [ ] Update README marker, roadmap, issue state and agent handoff.
 - [x] No role deletion, member assignment, schema migration/data reset, paid AI/VM/automation or billing/infrastructure change.
+
+
+## Part 788 — Dashboard single-member Discord role assignment and revocation (release pending)
+- [x] Require roles.manage before opening the queueing database session.
+- [x] Validate canonical ASCII member/role snowflakes, one action, reason and exact action-specific confirmation.
+- [x] API queues only one role_action job with max_attempts=1; no direct Discord side effects.
+- [x] Worker re-fetches actor/target/bot/roles and rechecks RBAC, Discord Manage Roles, role hierarchy and guild/member constraints.
+- [x] Serialize same-guild role operations; revalidate state under lock; treat already-satisfied state as a no-op.
+- [x] Add metadata-only audit events for actual assignment/revocation; uncertain external effects remain delivery_unknown and are not retried.
+- [x] Dashboard exposes only single-member, single-role assignment/revocation with typed confirmation.
+- [ ] Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard tests/build, security-quality and container CI pass.
+- [ ] Independent read-only review has no actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Bot/API/Dashboard verifiers pass, including a public Dashboard browser check.
+- [ ] Update README, roadmap, issue state and agent handoff.
+- [x] No role deletion, role permission/position mutation, bulk target, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.
