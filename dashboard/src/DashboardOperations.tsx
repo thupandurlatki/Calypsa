@@ -381,7 +381,7 @@ export default function DashboardOperations({
     const name = discordRoleName.trim();
     if (
       !name || name.length > 100 || name.toLowerCase() === "@everyone" || name.toLowerCase() === "@here"
-      || /[\\x00-\\x1f\\x7f]/.test(name)
+      || /[\x00-\x1f\x7f]/.test(name)
     ) {
       setError("Role name must contain 1–100 printable characters.");
       return;
