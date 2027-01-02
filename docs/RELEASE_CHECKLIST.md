@@ -2151,7 +2151,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Send the exact persistent component custom ID with `disabled: true`; verify that the bot's interaction handler rejects inactive records even when Discord editing fails.
 - [x] Write the existing metadata-only `ticket_panel_deactivated` audit event, including `message_updated` outcome.
 - [x] Expose Deactivate only for active rows, prevent duplicate actions while busy, invalidate in-flight page reads and refresh the selected guild's inventory after success.
-- [x] Test successful message update, Discord 403/404/502/503 failures, RBAC ordering, audit fields and Dashboard warning/refresh behavior.
+- [x] Test successful message update, Discord 403/404/500/502/503/504 and unexpected timeout failures, RBAC ordering, audit fields, already-inactive idempotency/no PATCH and Dashboard warning/refresh behavior.
 - [x] PR CI #53294565203 passed 7/7; Python 3.11/3.12/3.13 each 1,661 passed / 44 skipped; PostgreSQL restore integration, Dashboard 149 tests/build, security-quality and container builds passed.
 - [ ] Merge PR #385 and verify the production Bot/API/Dashboard release with correct Railway service IDs; PostgreSQL remains unchanged.
 - [x] No panel row, Discord message, ticket or transcript is deleted.
