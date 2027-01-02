@@ -1128,11 +1128,21 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     }]},
                 )
                 message_updated = True
-            except HTTPException as exc:
+            except HTTPException:
                 # The database is authoritative: the component handler rejects an
                 # inactive panel even if Discord cannot update the retained message.
-                if exc.status_code not in {403, 404, 502, 503}:
-                    raise
+                log.exception(
+                    "Discord could not update retained ticket panel message %s after panel %s was deactivated.",
+                    message_id, panel_id,
+                )
+                message_updated = False
+            except Exception:
+                # Unexpected transport/client failures must not undo or obscure the
+                # already-committed deactivation; cancellation remains unsuppressed.
+                log.exception(
+                    "Unexpected Discord update failure for retained ticket panel %s.",
+                    panel_id,
+                )
                 message_updated = False
 
             try:
