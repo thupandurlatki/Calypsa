@@ -631,6 +631,7 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
             if (
                 not value.isascii() or not value.isdecimal() or len(value) > 19
                 or not 1 <= int(value) <= 9_223_372_036_854_775_807
+                or value != str(int(value))
             ):
                 raise HTTPException(status_code=422, detail=f"Enter a valid Discord {label} ID.")
             return int(value)
@@ -638,8 +639,6 @@ def register_dashboard_operations_routes(app: FastAPI, dashboard_access: Dashboa
         role_id = parse_snowflake(payload.role_id, "role")
         if target_user_id == actor_id:
             raise HTTPException(status_code=422, detail="You cannot change your own Discord roles from this form.")
-        if target_user_id == guild_id:
-            raise HTTPException(status_code=422, detail="The server's @everyone role cannot be targeted as a member.")
         reason = payload.reason.strip()
         if not reason or len(reason) > 1000:
             raise HTTPException(status_code=422, detail="Reason must contain 1–1,000 characters.")
