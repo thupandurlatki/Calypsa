@@ -758,3 +758,10 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Added a Dashboard regression where an appended page returns an increasing cursor. Existing pagination regression is updated to return the same cursor and assert that Load more disappears. Ordering, filters, stable-ID deduplication, guild/request-generation guards and permissions remain unchanged.
 - Current production main baseline before Part 775: 8751bf618d18ec937d263c39165f7ca6c975ed72; production Bot/API/Dashboard were deployed to this commit, PostgreSQL unchanged. Part 775 remains unmerged and not production-deployed until CI, merge and runtime verification complete.
 - No schema/migration, data deletion, secrets/variables, service/volume, billing or infrastructure changes. No paid agent/model/VM/automation dispatch.
+
+
+## Part 775 production closeout (2027-01-02)
+- PR #369 merged as bcbf712a252b6d85dc674a22ed4367f77877af36. PR CI #53236292569 and post-merge CI #53236520294 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,641 tests / 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini and Nemotron reviews found no actionable findings.
+- Railway Bot deployment a2f27291-1ecc-4bf7-974f-b9c5bff99ece, API 85b845c6-b812-489a-b088-46420e908de2 and Dashboard 3d464aa0-4753-4f9f-a8a9-e8bdc1575e06 all SUCCESS on commit bcbf712a252b6d85dc674a22ed4367f77877af36. Verifiers: Bot 28d9dd44-d084-450d-9b37-52a6504c7a80 VERIFIED (0 traceback matches / 60s); API 3b99cf5c-1980-4119-8254-24ee66c8291a VERIFIED (private /health/ready HTTP 200, database connected, 714 ms); Dashboard d15cc3b3-9358-48e4-9d84-a2f4ee1a0f48 VERIFIED (Dashboard title and Discord sign-in visible).
+- PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 unchanged. Final Railway status: 4/4 services online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- README Phase 16 release marker advances through Part 775 after this closeout. No database/schema/data, secrets/variables, billing, services/volumes or infrastructure changes; no deletions or paid agent dispatch.
