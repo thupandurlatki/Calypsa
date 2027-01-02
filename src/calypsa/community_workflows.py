@@ -442,6 +442,45 @@ class CommunityWorkflowService:
         records = list(result.all())
         return records[:limit], len(records) > limit
 
+    async def list_tickets_page(
+        self, guild_id: int, limit: int = 25, page: int = 1,
+        status: str = "all", opener_id: int | None = None,
+    ):
+        """Return a bounded ticket metadata page without selecting transcript text."""
+        guild_id = self._validate_id(guild_id, "Guild ID")
+        if type(limit) is not int or not 1 <= limit <= 25:
+            raise ValueError("Ticket inventory limit must be an integer between 1 and 25.")
+        page = self._validate_page(page, "Ticket inventory")
+        if type(status) is not str or status not in {"all", "open", "closed", "other"}:
+            raise ValueError("Ticket inventory status must be one of: all, open, closed, other.")
+        conditions = [CommunityTicket.guild_id == guild_id]
+        if status == "open":
+            conditions.append(CommunityTicket.status == "open")
+        elif status == "closed":
+            conditions.append(CommunityTicket.status == "closed")
+        elif status == "other":
+            conditions.append(CommunityTicket.status.notin_(("open", "closed")))
+        if opener_id is not None:
+            opener_id = self._validate_id(opener_id, "Ticket opener ID")
+            conditions.append(CommunityTicket.opener_id == opener_id)
+        # Select only safe metadata and a SQL boolean; never load transcript text.
+        statement = select(
+            CommunityTicket.id.label("id"),
+            CommunityTicket.channel_id.label("channel_id"),
+            CommunityTicket.opener_id.label("opener_id"),
+            CommunityTicket.status.label("status"),
+            CommunityTicket.closed_by.label("closed_by"),
+            CommunityTicket.created_at.label("created_at"),
+            CommunityTicket.closed_at.label("closed_at"),
+            CommunityTicket.transcript.is_not(None).label("has_transcript"),
+        ).where(*conditions).order_by(
+            CommunityTicket.created_at.desc(),
+            CommunityTicket.id.desc(),
+        ).limit(limit + 1).offset((page - 1) * limit)
+        result = await self.session.execute(statement)
+        records = list(result.all())
+        return records[:limit], len(records) > limit
+
     async def ticket_operations_summary(self, guild_id: int) -> dict[str, int]:
         """Return guild-scoped aggregate counts without loading individual tickets or transcripts."""
         guild_id = self._validate_id(guild_id, "Guild ID")

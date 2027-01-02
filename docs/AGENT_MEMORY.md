@@ -857,3 +857,12 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - PR CI #53298238323 and post-merge CI #53298499489 each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,670 tests / 44 environment-gated skips; PostgreSQL restore integration passed; Dashboard tests/build, security-quality and container builds passed. Gemini final-head review found no actionable findings. An earlier test run caught the missing README Part 782 history heading; it was added and the final matrix passed.
 - Production Bot `9db09bce-86f3-4834-9ee8-9f6afaf18798`, API `925d6252-618f-49e6-b05b-451e04ab2d5f`, Dashboard `58b12676-60f3-4e3c-a3d3-11fc2dbcc665` deployed SUCCESS on the merged commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Runtime verifiers: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 traceback matches/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (`/health/ready` HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (SERVER MANAGEMENT and Discord sign-in entry visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - No existing panel/message/ticket/transcript/row/branch/service/resource was deleted. No schema/data reset, paid Railway Agent/model/VM/automation dispatch, billing or unrelated infrastructure change. Issue #172 remains open because its Railway Agent acceptance requires a billable dispatch blocked by HTTP 402.
+
+
+## Part 783 in progress — Paginated Dashboard ticket inventory and closed-ticket history (2027-01-02)
+- Issue #390; branch feat/part-783-dashboard-ticket-inventory.
+- Adds a guild-scoped GET /api/v1/guilds/{guild_id}/community/tickets endpoint, bounded newest-first pages, all/open/closed/other status filters and optional opener ID filter. The service query selects only metadata columns plus SQL transcript IS NOT NULL; it does not select transcript text.
+- Dashboard adds ticket history/inventory filters, Previous/Next navigation, stale-request protection and metadata-only rows. Open-ticket closure still uses the existing durable bot job path.
+- Prefix/slash ticket list/history/close/finalize behavior remains supported.
+- Service/API/UI tests and documentation updates are in progress. Production deployment pending; no release claim yet.
+- No ticket/transcript/message/panel/row/branch/resource deletion, schema migration, paid agent/model/VM/automation dispatch, billing or infrastructure change.

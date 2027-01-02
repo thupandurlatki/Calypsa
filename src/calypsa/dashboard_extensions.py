@@ -1212,6 +1212,65 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             "is_active": True,
         }
 
+    @app.get("/api/v1/guilds/{guild_id}/community/tickets", tags=["dashboard"])
+    async def dashboard_community_tickets(guild_id: int, request: Request) -> dict[str, object]:
+        db, _actor_id, _guild, permissions = await dashboard_access(
+            request, guild_id, ("community.manage",),
+        )
+        if not permissions.get("community.manage", False):
+            raise HTTPException(status_code=403, detail="Missing Calypsa permission: community.manage.")
+        params = request.query_params
+
+        def query_int(name: str, default: int) -> int:
+            raw = params.get(name)
+            if raw is None:
+                return default
+            try:
+                return int(raw)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail=f"{name} must be an integer.") from None
+
+        limit = query_int("limit", 25)
+        page = query_int("page", 1)
+        status = params.get("status", "all")
+        member_raw = params.get("member_id")
+        member_id = _snowflake(member_raw, "Ticket opener") if member_raw is not None else None
+        if not 1 <= limit <= 25:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 25.")
+        if not 1 <= page <= 1000:
+            raise HTTPException(status_code=422, detail="page must be between 1 and 1000.")
+        if status not in {"all", "open", "closed", "other"}:
+            raise HTTPException(
+                status_code=422,
+                detail="status must be one of: all, open, closed, other.",
+            )
+        try:
+            async with db.session() as session:
+                tickets, has_more = await CommunityWorkflowService(session).list_tickets_page(
+                    guild_id, limit=limit, page=page, status=status, opener_id=member_id,
+                )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        except SQLAlchemyError:
+            raise HTTPException(status_code=503, detail="Ticket inventory could not be loaded.") from None
+        return {
+            "items": [{
+                "id": int(row.id),
+                "channel_id": str(row.channel_id),
+                "opener_id": str(row.opener_id),
+                "status": str(row.status),
+                "closed_by": str(row.closed_by) if row.closed_by is not None else None,
+                "created_at": _iso(row.created_at),
+                "closed_at": _iso(row.closed_at),
+                "has_transcript": bool(row.has_transcript),
+            } for row in tickets],
+            "limit": limit,
+            "page": page,
+            "status": status,
+            "member_id": str(member_id) if member_id is not None else None,
+            "has_more": bool(has_more),
+        }
+
     @app.get("/api/v1/guilds/{guild_id}/community/ticket-panels", tags=["dashboard"])
     async def dashboard_community_ticket_panels(guild_id: int, request: Request) -> dict[str, object]:
         db, _actor_id, _guild, permissions = await dashboard_access(
