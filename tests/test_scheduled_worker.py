@@ -1652,5 +1652,5 @@ async def test_dashboard_member_role_worker_rejects_control_characters_before_di
             "actor_id": 42,
             "target_user_id": 123,
             "role_id": 234,
-            "reason": "Bad\\nreason",
+            "reason": "Bad\nreason",
         }, 98)
