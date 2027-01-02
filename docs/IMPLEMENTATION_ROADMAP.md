@@ -7267,7 +7267,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 
 ### Part 772 — README milestone reconciliation
-- [x] Align README's Phase 16 implementation marker with Parts 767–771 already merged and CI-verified in `main`.
-- [x] Explicitly distinguish merged/CI-verified source from production release; Parts 767–771 remain pending Railway rollout and runtime verification.
+- [x] Document Parts 767–771 as merged and CI-verified in `main`, separately from production release.
+- [x] Keep README's Phase 16 release marker at Part 766 while Parts 767–771 retain open Railway rollout/runtime verification checklist items.
 - [x] Correct Part 770 follow-up attribution: PR #358 `1225114820eee10163f177feb981133ba5a020a3`; PR #359 `8b921e9e17d5669756c9adfafddf27efa7d636fe`; Part 771 PR #360 `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`.
 - [ ] Deploy Parts 767–771 and verify Bot/API/Dashboard runtime when Railway free/trial deployments resume. No paid upgrade or infrastructure workaround.
