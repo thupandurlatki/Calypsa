@@ -7389,3 +7389,17 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
 - [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
 - [ ] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
+
+
+### Part 786 — Confirmed single-member Dashboard moderation (implementation submitted; CI/release pending)
+- [x] Add strict guild-scoped queue API for one warn/timeout/kick/ban/softban durable job.
+- [x] Require action-specific Calypsa RBAC before DB access, exact typed confirmation, valid target snowflake, bounded reason and timeout-only duration.
+- [x] Persist authenticated actor/target/action/reason/duration in existing `moderation_action` job with one attempt; API never calls Discord.
+- [x] Expose action-specific capability flags in guild overview and add Dashboard form with guild-scoped stale-response handling.
+- [x] Preserve worker-side membership, hierarchy, Discord permission, exemption and RBAC revalidation through existing `ModerationService`.
+- [x] Add API/UI regression coverage and update Dashboard API/feature map.
+- [ ] Add/confirm worker regression coverage for live execution and ambiguous-outcome behavior.
+- [ ] Complete CI and advisory review; resolve actionable findings.
+- [ ] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
+- [ ] Close out Parts 784–786 README/release checklist/shared memory/coordination with verified production evidence.
+- [ ] No mass targeting, schema/data reset, deletion, paid agent/model/VM/automation, billing or unrelated infrastructure change.
