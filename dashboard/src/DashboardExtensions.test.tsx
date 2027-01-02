@@ -155,6 +155,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getAllByRole("link", { name: "Open panel message" })[0]).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "Next ticket panel page" }));
     expect(await screen.findByText("Ticket panel #36 · Active")).toBeInTheDocument();
     expect(screen.getByText("Page 2")).toBeInTheDocument();
