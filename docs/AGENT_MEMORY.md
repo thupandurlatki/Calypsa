@@ -9,7 +9,7 @@ Calypsa is a modular multi-guild Discord management bot with a Python applicatio
 
 ## Verified repository status
 - The maintained default/development branch and Railway production source is `main`. The `feat/core-foundation` branch is an ancestor of `main`; a 2026-12-28 branch comparison confirmed `main` is 23 commits ahead and zero commits behind, with merge base at the former core-foundation tip. Do not deploy the stale feature branch.
-- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 788. Parts 767–788 are merged, CI-verified and deployed to Railway production; current source is bb73fdc4789624a4a982bec5c49152f67aa2a853. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
+- Its README reports Phases 1–13 implemented, Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 789. Parts 767–789 are merged, CI-verified and deployed to Railway production; current source is 28e0ce9332138113e82885c76895cfb192a30f6b. Parts 720–726 include slash/prefix contract repairs, recovery safety, role/ticket audit parity and ticket transcript safety; Part 727 reconciles shared agent memory with verified Railway Agent and production state.
 - The README describes prefix commands using `COMMAND_PREFIX`, default `;`.
 - Local startup is documented as `python src/main.py`; migrations are managed with Alembic.
 - Railway deployment guidance says to run the bot as a worker and configure `DISCORD_TOKEN` and `DATABASE_URL`.
@@ -912,9 +912,17 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - No role deletion, permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
 
-## Part 789 in progress — Dashboard live Discord role picker (2027-01-02)
+## Part 789 completed — Dashboard live Discord role picker (2027-01-02)
 - Issue #405; branch `feat/part-789-dashboard-role-picker`.
 - Reuses the existing `GET /api/v1/guilds/{guild_id}/roles/catalog` endpoint guarded by `roles.manage`; no new API route or direct Discord write path.
 - Extended Management replaces the manual role ID input with name search and a native select displaying name/color/position. The selected ID is sent to the existing single-member role assignment/revocation queue.
 - Catalog fetch is lazy, refreshes on reopen/manual refresh, is generation-guarded, and has isolated loading/empty/error/no-match states. Frontend tests added for search, selected-ID payload and catalog failure.
-- Status: implementation in progress; stale-response test, CI/review/merge/production verification pending. No role deletion, permission/position mutation, bulk assignment, schema/data reset, paid agent/model/VM/automation, billing or infrastructure change.
+- PR #406 merged as 28e0ce9332138113e82885c76895cfb192a30f6b; PR CI #53319501599 and post-merge CI #53319741303 passed 7/7; Gemini review found no actionable findings. Railway Bot/API/public Dashboard verifiers passed; all 4 services online, PostgreSQL unchanged. No role deletion, permission/position mutation, bulk assignment, schema/data reset, paid agent/model/VM/automation, billing or infrastructure change.
+## Part 789 completed — Dashboard searchable live Discord role picker (2027-01-02)
+- Issue #405 closed; PR #406 merged to main as 28e0ce9332138113e82885c76895cfb192a30f6b; branch feat/part-789-dashboard-role-picker.
+- Extended Management now replaces manual role-ID entry with a name-searchable native select displaying role name, color and position. It reuses the existing roles.manage-protected safe role catalog and sends only the selected ID to the existing single-member assignment/revocation queue. No new write route or direct Discord side effect.
+- Catalog loads lazily and refreshes on operations panel reopen/manual refresh. Empty, loading, error and no-match states are isolated; stale requests are discarded on refresh/guild switch, and selected role is cleared before refreshing.
+- Frontend tests cover catalog load/search/selected ID, empty and failed catalogs, and stale guild response. A CI failure caught an old role-creation test whose mock returned no role catalog shape; fixed both the mock and runtime response-shape validation before merge.
+- PR CI #53319501599 and post-merge main CI #53319741303 passed all 7 jobs. Gemini review found no actionable findings.
+- Correct Railway service mapping: Bot=26baf8ea (Calypsa), API=ad7856f0 (Calypsa API), Dashboard=3ce88b49 (Calypsa Dashboard). Production commit 28e0ce9332138113e82885c76895cfb192a30f6b; Bot deployment e43490e5-7859-4528-851d-1fb93fedfbb9, API 726ec650-fa01-44dc-9aba-c1aa94ac37c4, Dashboard 36670458-4530-4b23-a349-ffee8445ea7f. Verifiers: Bot 345534f8-2162-472e-8fcd-9806f38f57a0 (0 traceback/unhandled-exception matches/60s), API ef203bea-51b8-4098-aaad-c919dfc2c8e5 (private /health/ready HTTP 200, database connected, 704ms), Dashboard 9f65f322-d7f8-4ccc-8271-d44660bf8d70 (public page shows SERVER MANAGEMENT and Continue with Discord); all VERIFIED.
+- All 4 services online, zero warnings/failures/pending work; PostgreSQL 6127b4c1-fd8f-4807-91e6-023b75f6f1e8 unchanged. No schema migration, data reset, deletion, paid agent/model/VM/automation, billing or infrastructure change.
