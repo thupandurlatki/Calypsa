@@ -950,6 +950,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     },"Ticket close queued to the bot.")}>Close ticket</button>}
                   </li>
                 ))}
+                <li key="ticket-panels-heading"><div><strong>Persistent ticket panels</strong><span>Read-only inventory · Publishing and deactivation remain bot-only.</span></div></li>
                 {(community.ticket_panels ?? []).slice(0, 25).map(item => (
                   <li key={"tp"+item.id}>
                     <div>
