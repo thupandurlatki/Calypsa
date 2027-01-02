@@ -2168,8 +2168,8 @@ Use this checklist for every production release. CI success and production appro
 - [x] Add Dashboard channel picker, single-attempt publish action, busy/error feedback and inventory refresh; preserve prefix/slash command behavior.
 - [x] Add API and UI regressions for permission ordering, channel validation, stage ordering, audit metadata and ambiguous POST no-retry behavior.
 - [x] Update Dashboard API and feature-map docs.
-- [ ] PR #388 CI and advisory review pass; resolve all actionable findings.
-- [ ] Merge PR #388 and deploy Bot/API/Dashboard; PostgreSQL remains unchanged.
-- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard ticket-panel publishing controls.
-- [ ] Update README release marker, roadmap, shared memory and coordination with final production evidence.
+- [x] Gemini final-head review found no actionable findings. PR CI #53298238323 and post-merge CI #53298499489 each passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,670 tests / 44 skipped; PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed.
+- [x] PR #388 merged as `3727b6186075cbb5e70668069fcf99a019c929c7`; Bot `9db09bce-86f3-4834-9ee8-9f6afaf18798`, API `925d6252-618f-49e6-b05b-451e04ab2d5f`, Dashboard `58b12676-60f3-4e3c-a3d3-11fc2dbcc665` deployed SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
+- [x] Runtime verifiers: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 tracebacks/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (SERVER MANAGEMENT and Discord sign-in controls visible). Production 4/4 online, zero warnings/criticals/recent failures, no pending work.
+- [x] README release marker, roadmap, shared memory and coordination updated with final production evidence.
 - [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, no schema/data reset, no paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change.
