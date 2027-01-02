@@ -7309,7 +7309,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 
 ### Part 780 — Dashboard ticket-panel pagination and status filters (in progress)
 
-- Add a dedicated `community.manage`-protected API page endpoint backed by `CommunityService.list_ticket_panels_page`; validate bounded `limit`, positive bounded `page`, and `all`/`active`/`inactive` status values.
+- Add a dedicated `community.manage`-protected API page endpoint backed by `CommunityWorkflowService.list_ticket_panels_page`; validate bounded `limit`, positive bounded `page`, and `all`/`active`/`inactive` status values.
 - Extend Extended Management with previous/next controls and activation-state filtering while preserving guild isolation and stale-request guards.
 - Keep the endpoint read-only and metadata-only; do not expose transcripts or change publish/deactivate lifecycle.
 - Acceptance requires API query/RBAC/metadata tests, Dashboard page/filter/navigation tests, synchronized API/feature docs, full CI, merge and Railway production runtime verification.
