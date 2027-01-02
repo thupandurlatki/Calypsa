@@ -2209,3 +2209,17 @@ Use this checklist for every production release. CI success and production appro
 - [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
 - [ ] Update README release marker, roadmap, shared memory and coordination.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+## Part 786 — Confirmed single-member Dashboard moderation (release pending)
+- [x] Action-specific moderation permission gates before DB session access.
+- [x] Strict single-target snowflake, action allowlist, 1–1,000 character reason and exact typed confirmation.
+- [x] Timeout-only duration validation (1 second–28 days); reject duration on other actions.
+- [x] API queues existing durable moderation worker job only; no direct Discord side effects.
+- [x] Worker delegates to `ModerationService.execute` for live membership, role hierarchy, Discord permissions, exemptions and RBAC revalidation.
+- [x] Dashboard capability flags and confirmed single-member form.
+- [ ] CI, worker ambiguity regression, and advisory review pass.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Bot/API/Dashboard Railway verifiers pass.
+- [ ] Update README release marker, issue state, roadmap and agent handoff.
+- [x] No bulk moderation, schema migration, data reset, deletions, paid AI/VM/automation or billing/infrastructure change.
