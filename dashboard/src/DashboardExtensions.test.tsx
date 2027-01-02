@@ -202,6 +202,69 @@ describe("DashboardExtensions guild isolation", () => {
     });
   });
 
+  it("pages and filters ticket history without exposing transcript contents", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/tickets?limit=25&page=1&status=all")) return jsonResponse({
+        items: [
+          { id: 10, channel_id: "500", opener_id: "700", status: "open", closed_by: null, created_at: "2027-01-02T10:00:00Z", closed_at: null, has_transcript: false },
+          { id: 9, channel_id: "499", opener_id: "701", status: "closed", closed_by: "702", created_at: "2027-01-01T10:00:00Z", closed_at: "2027-01-02T09:00:00Z", has_transcript: true },
+        ],
+        limit: 25, page: 1, status: "all", member_id: null, has_more: true,
+      });
+      if (url.endsWith("/community/tickets?limit=25&page=1&status=closed&member_id=701")) return jsonResponse({
+        items: [{ id: 9, channel_id: "499", opener_id: "701", status: "closed", closed_by: "702", created_at: "2027-01-01T10:00:00Z", closed_at: "2027-01-02T09:00:00Z", has_transcript: true }],
+        limit: 25, page: 1, status: "closed", member_id: "701", has_more: true,
+      });
+      if (url.endsWith("/community/tickets?limit=25&page=2&status=closed&member_id=701")) return jsonResponse({
+        items: [{ id: 8, channel_id: "498", opener_id: "701", status: "closed", closed_by: "703", created_at: "2026-12-31T10:00:00Z", closed_at: "2027-01-01T09:00:00Z", has_transcript: false }],
+        limit: 25, page: 2, status: "closed", member_id: "701", has_more: false,
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", has_more: false });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Ticket #10 · open")).toBeInTheDocument();
+    expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
+    expect(screen.getByText("Closed by 702 · Closed 1/2/2027")).toBeInTheDocument();
+    expect(screen.getByText("Transcript retained")).toBeInTheDocument();
+    expect(screen.queryByText(/PRIVATE TRANSCRIPT/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Ticket status filter"), { target: { value: "closed" } });
+    fireEvent.change(screen.getByLabelText("Ticket opener Discord ID"), { target: { value: "701" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
+    expect(screen.queryByText("Ticket #10 · open")).not.toBeInTheDocument();
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next ticket page" }));
+    expect(await screen.findByText("Ticket #8 · closed")).toBeInTheDocument();
+    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket page" })).toBeDisabled();
+    expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith("/community/tickets?limit=25&page=1&status=closed&member_id=701")
+    )).toBe(true);
+  });
+
   it("publishes a persistent ticket panel from the selected text channel", async () => {
     let published = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
