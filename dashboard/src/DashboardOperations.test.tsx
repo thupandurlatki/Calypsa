@@ -697,7 +697,7 @@ describe("DashboardOperations", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
     expect(await screen.findByText("Discord role catalog is unavailable.")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Load server operations" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Discord role" })).toBeDisabled();
   });
 
 
