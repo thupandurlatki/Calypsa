@@ -7409,3 +7409,15 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR CI and post-merge CI run #53308402844 passed all 7 jobs; Gemini final-head review had no actionable findings.
 - Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` SUCCESS; PostgreSQL unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, API `11a0a603-a003-40f8-a250-f3b7312b1a1b`, Dashboard `31076280-a987-49f6-a014-7079613bdc6b` all VERIFIED.
 - Environment: 4/4 online, zero warnings/criticals/recent failures, no pending work. No schema/data/resource deletion or paid agent/billing/infrastructure changes.
+
+### Part 787 — Safe Discord role creation from Extended Management (implementation submitted; CI/release pending)
+- [x] Add strict guild-scoped API to queue one durable role_action create job with roles.manage checked before DB access.
+- [x] Accept only a bounded printable role name, optional #RRGGBB colour and exact CREATE DISCORD ROLE confirmation; reject reserved names/control characters/invalid colours.
+- [x] Expose action-specific roles.manage capability and add the Dashboard safe-default role creation form.
+- [x] Worker re-fetches operator/bot membership and live roles, rechecks Calypsa RBAC and Discord Manage Roles, serializes per-guild creation, rejects duplicate names and creates no-permissions/non-hoisted/non-mentionable role.
+- [x] Record metadata-only discord_role_created audit event; no direct Discord side effects from API.
+- [x] Add API/UI/worker regression coverage and update Dashboard API/feature-map docs.
+- [ ] Complete CI and advisory review; resolve actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [ ] No role deletion, manual member assignment, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
