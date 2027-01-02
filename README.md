@@ -2752,7 +2752,7 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 
 - Extended the Part 768 guild-switch isolation to all in-flight Operations actions, not only the initial refresh: backup create/preview/restore, scheduled-message create/cancel/review/retry/resolve and moderation case-note read/write.
 - A guild-generation token prevents stale success/error/finalizer updates from an earlier selection or an unmounted component; guild changes reset the shared busy indicator and cleanup invalidates pending actions. The already-submitted request remains scoped to its original guild; no request is replayed or cancelled.
-- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356 / PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. Railway rollout and API/Dashboard runtime verification remain pending.
+- Added component regressions for delayed backup action success, delayed preview error and a guild A→B→A round trip after switching servers. Issue #356 / PR #357 merged as `7a59c3d7258f1acb2332113926b341edc6876404`. Final PR CI #53151795760 passed all 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,641 tests (44 skipped), PostgreSQL restore integration, Dashboard tests/build, security-quality and container builds passed. Gemini/Nemotron reviews found no actionable findings. **Historical snapshot before Part 773 (superseded):** Railway rollout and API/Dashboard runtime verification were still pending.
 - No schema/migration, command, RBAC, audit worker, data deletion or infrastructure mutation.
 
 
@@ -2761,7 +2761,7 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Reconciles the README, implementation roadmap, release checklist and shared agent handoff after Part 769.
 - Removes a duplicated unchecked Railway rollout entry without changing the underlying deployment state or historical records.
 - PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed all 7/7 jobs. Free GitHub Gemini/Nemotron reviews found no actionable findings.
-- Railway rejected redeploys of the existing Bot/API/Dashboard services with `Deploys on free and trial plans are paused temporarily. Please try again later.` Production remains on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four services are healthy, with zero warnings, recent failures or pending work. Parts 767–769 remain production-pending. Do not upgrade the plan or incur paid usage to bypass this block.
+- **Historical deployment-pause snapshot before Part 773 (superseded):** Railway rejected redeploys of the existing Bot/API/Dashboard services with `Deploys on free and trial plans are paused temporarily. Please try again later.` At that time production remained on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; Parts 767–769 were production-pending. Part 773/774 later completed the rollout without a paid upgrade or infrastructure workaround.
 
 
 ### Part 771 — Fix duplicate React keys in Dashboard panel siblings
@@ -2775,7 +2775,7 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 ### Part 772 — README milestone reconciliation
 
 - Keep the README release marker at Part 766 until Parts 767–771 have completed their production-release checklist; distinguish merged/CI-verified implementation from deployed release.
-- Distinguish source status from production status: Parts 767–771 remain pending Railway rollout and Bot/API/Dashboard runtime verification because free/trial deployments are temporarily paused.
+- **Historical note before Part 773 (superseded):** distinguish source status from production status; at that time Parts 767–771 still awaited Railway rollout and Bot/API/Dashboard runtime verification because free/trial deployments were temporarily paused. Part 773/774 records the completed deployment and runtime verification.
 - Correct the Part 770 follow-up merge attribution and record the successful Part 770/771 CI runs.
 - No application code, database, data, infrastructure, billing or service configuration changed.
 
@@ -2796,3 +2796,6 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Recorded Part 772 moderation-case pagination deduplication from PR #362 (`c4b4e0afe0274a2280b4385904bdd7b972574c10`): deduplicate by stable case ID within each page and across appended pages while preserving order, cursor, filters and guild/request-generation guards. PR CI #3570 and post-merge CI #3571 passed 7/7 jobs; Gemini/Nemotron advisory reviews were checked against implementation and fixture with no actionable findings.
 - Latest production baseline before this documentation-only closeout: application source commit `34f1052af54f1b3778d273c6464e843905dbe939`; Bot `c7c5e0df-d2a7-4048-a997-66f4b41d4f68`, API `ff1700cc-6f78-4485-a823-e4c2f1a0f896`, Dashboard `38408bdc-8e92-4278-bd9d-d26e4da51ddc`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`. - Latest production runtime verifiers: Bot `dfa3227f-fb8e-4aa7-a973-24b28ee2f439` VERIFIED (0 traceback matches / 60 seconds); API `8528e81b-b405-46b9-922d-961763082bfd` VERIFIED (private `/health/ready` HTTP 200, `database=connected`, 683 ms); Dashboard `f2984069-0cf8-4cc6-9b02-112dbdcd12aa` VERIFIED (title `Calypsa Dashboard`, Discord sign-in entry point visible).
 - Final health read: 4/4 Railway services online, one replica each, zero warnings/criticals/recent failures and no pending work. No DB/schema/data, secrets/variables, billing, services/volumes or infrastructure changes.
+
+
+Part 774 follow-up: the earlier README deployment-pause statements are explicitly labelled as historical snapshots superseded by the verified Part 773/774 production rollout; they are retained for audit history, not current release status.
