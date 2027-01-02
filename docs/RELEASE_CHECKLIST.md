@@ -2173,3 +2173,17 @@ Use this checklist for every production release. CI success and production appro
 - [x] Runtime verifiers: Bot `a97ccc8f-cbd5-4f71-a4a8-ec197362c5bd` (0 tracebacks/60s), API `e1f62223-4202-4410-a6f2-3c93c1cd1dc8` (HTTP 200/database connected, 631 ms), Dashboard `07b93920-db8e-41c4-aa0d-07f5680b9cc0` (SERVER MANAGEMENT and Discord sign-in controls visible). Production 4/4 online, zero warnings/criticals/recent failures, no pending work.
 - [x] README release marker, roadmap, shared memory and coordination updated with final production evidence.
 - [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, no schema/data reset, no paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+## Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (release pending)
+- [x] Add community.manage-protected guild-scoped ticket inventory API.
+- [x] Add bounded pagination, status and opener filters with stable newest-first ordering.
+- [x] Return only ticket metadata and a boolean transcript-available marker; never return transcript text.
+- [x] Add Dashboard ticket status/opener filters, pagination, busy/error/empty states and stale-request guards.
+- [x] Preserve queued bot close behavior and existing prefix/slash ticket commands.
+- [x] Add service/API/UI regression coverage and update API/feature docs.
+- [ ] PR CI and advisory review pass; resolve all actionable findings.
+- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
+- [ ] Update README release marker, roadmap, shared memory and coordination.
+- [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
