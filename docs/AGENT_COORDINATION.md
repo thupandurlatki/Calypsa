@@ -879,6 +879,6 @@ No data, backups, branches, services or database records deleted.
 ### 2027-01-02 — Part 780 Dashboard ticket-panel pagination (in progress)
 - Owner: ChatGPT implementation; issue #381; branch `feat/part-780-dashboard-ticket-panel-pagination`.
 - Scope: extend Part 779's read-only ticket-panel inventory with an authenticated, guild-scoped page endpoint and Dashboard Previous/Next plus `all`/`active`/`inactive` filters.
-- The endpoint reuses `CommunityService.list_ticket_panels_page`, validates `limit` 1–25 and `page` 1–1000, requires `community.manage` before DB access, and returns only the six panel metadata fields plus page metadata.
+- The endpoint reuses `CommunityWorkflowService.list_ticket_panels_page`, validates `limit` 1–25 and `page` 1–1000, requires `community.manage` before DB access, and returns only the six panel metadata fields plus page metadata.
 - Preserve existing bot-only publish/deactivate workflows; no transcript exposure, schema changes, destructive operations or paid agent dispatch.
 - Phase 16 README release marker remains Part 779 until PR/post-merge CI and Railway production verification pass.
