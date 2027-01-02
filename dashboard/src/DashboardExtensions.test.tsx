@@ -51,6 +51,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=active")) return jsonResponse({ items: "malformed", limit: "bad", page: "bad", status: "unknown", has_more: "yes" });
       if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
         items: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
         limit: 25, page: 1, status: "all", has_more: true,
@@ -147,6 +148,9 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByText("Page 1")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
     expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "active" } });
+    expect(await screen.findByText("No persistent ticket panels match this filter.")).toBeInTheDocument();
+    expect(screen.getByText("Page 1")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=inactive")
     )).toBe(true);
