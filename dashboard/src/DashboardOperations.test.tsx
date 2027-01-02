@@ -617,7 +617,7 @@ describe("DashboardOperations", () => {
 
 
   it("loads a searchable live role catalog and submits the selected role ID", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [
         { id: "234567890123456789", name: "Community Helper", position: 4, color: 5793266 },
@@ -697,6 +697,21 @@ describe("DashboardOperations", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
     expect(await screen.findByText("Discord role catalog is unavailable.")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Discord member role assignment" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Discord role" })).toBeDisabled();
+  });
+
+  it("shows an explicit empty state when the bot has no assignable Discord roles", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      return jsonResponse({ backups: [], requests: [], jobs: [], health: null });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<DashboardOperations
+      {...defaultProps} canManageBackups={false} canManageAutomation={false}
+      canSchedule={false} canManageDiscordRoles
+    />);
+    fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
+    expect(await screen.findByText("No manageable roles are available to this bot.")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Discord role" })).toBeDisabled();
   });
 
