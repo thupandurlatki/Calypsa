@@ -1076,7 +1076,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             )
         try:
             async with db.session() as session:
-                panels, has_more = await CommunityService(session).list_ticket_panels_page(
+                panels, has_more = await CommunityWorkflowService(session).list_ticket_panels_page(
                     guild_id, limit=limit, page=page, status=status,
                 )
         except ValueError as exc:
