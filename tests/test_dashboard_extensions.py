@@ -793,6 +793,40 @@ def test_dashboard_ticket_panel_page_endpoint_returns_bounded_metadata(monkeypat
     }
 
 
+def test_dashboard_ticket_panel_page_endpoint_returns_empty_page(monkeypatch):
+    from contextlib import asynccontextmanager
+    from calypsa.community_workflows import CommunityWorkflowService
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    async def empty_page(self, guild_id, *, limit, page, status):
+        assert (guild_id, limit, page, status) == (100, 25, 1, "all")
+        return [], False
+
+    monkeypatch.setattr(CommunityWorkflowService, "list_ticket_panels_page", empty_page)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community/ticket-panels")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [], "limit": 25, "page": 1, "status": "all", "has_more": False,
+    }
+
+
 @pytest.mark.parametrize(
     "query",
     ["limit=abc", "page=1.5", "limit=0", "limit=26", "page=0", "page=1001", "status=unknown"],
