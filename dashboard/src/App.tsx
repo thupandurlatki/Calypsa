@@ -833,9 +833,9 @@ export default function App() {
       setModerationActionFilter("");
       setModerationStatusFilter("");
       setModerationTargetFilter("");
-      setModerationCases(payload.cases);
+      setModerationCases(Array.isArray(payload.cases) ? payload.cases : []);
       setModerationHasLoaded(true);
-      setModerationCursor(payload.next_cursor);
+      setModerationCursor(normalizeHistoryCursor(payload.next_cursor));
     } catch (reason) {
       if (requestId === selectionRequestId.current) setModerationError(reason instanceof Error ? reason.message : "Moderation case filters could not be cleared.");
     } finally {
