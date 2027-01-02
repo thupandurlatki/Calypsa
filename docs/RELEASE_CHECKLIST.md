@@ -2153,6 +2153,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] Expose Deactivate only for active rows, prevent duplicate actions while busy, invalidate in-flight page reads and refresh the selected guild's inventory after success.
 - [x] Test successful message update, Discord 403/404/500/502/503/504 and unexpected timeout failures, RBAC ordering, audit fields, already-inactive idempotency/no PATCH and Dashboard warning/refresh behavior.
 - [x] PR CI #53294565203 passed 7/7; Python 3.11/3.12/3.13 each 1,661 passed / 44 skipped; PostgreSQL restore integration, Dashboard 149 tests/build, security-quality and container builds passed.
-- [ ] Merge PR #385 and verify the production Bot/API/Dashboard release with correct Railway service IDs; PostgreSQL remains unchanged.
+- [x] PR #385 merged as `8a3339852a2eb612e20e0c4955f5030ace6831c8`; Bot `f3936b98-c83f-4b8b-a558-687e512e9e3c`, API `e6968891-5802-4676-b1f5-cae9f2b681e1`, Dashboard `e2340698-7fdc-454f-bb88-79e5bb26ad18` deployed SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
 - [x] No panel row, Discord message, ticket or transcript is deleted.
+- [x] Runtime verifiers passed: Bot `7a2200ff-7bd0-4a78-90d1-8bd559c106da` (0 tracebacks/60s), API `b010f6c4-1d9b-4921-88ee-b7404ddc6110` (HTTP 200/database connected), Dashboard `7537c1fb-73bc-4457-8be1-e32f164540ce` (public server-management and Discord sign-in controls visible). Production 4/4 online, zero warnings/criticals/recent failures, no pending work.
 

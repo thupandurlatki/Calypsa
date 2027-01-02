@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 780 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 781 implemented.**
 
-Parts 767–780 are merged, CI-verified and deployed to Railway production. The current production application source is `0874130b4bad617bfc7953bed5ae221e4f1385af`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, Part 776's shared audit/moderation cursor validation, Part 777's history cursor/payload hardening, Part 779's Dashboard ticket-panel inventory and Part 780's paginated/status-filtered Dashboard inventory are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 780 because the production checklist through Part 780 is complete.
+Parts 767–781 are merged, CI-verified and deployed to Railway production. The current production application source is `8a3339852a2eb612e20e0c4955f5030ace6831c8`; Bot, API and Dashboard deployments are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, Part 776's shared audit/moderation cursor validation, Part 777's history cursor/payload hardening, Part 779's Dashboard ticket-panel inventory, Part 780's paginated/status-filtered inventory and Part 781's Dashboard deactivation control are included. PostgreSQL is unchanged. The Phase 16 release marker advances through Part 780 because the production checklist through Part 780 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2850,5 +2850,5 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 
 - Extended Management now lets users with `community.manage` deactivate an active persistent ticket panel without deleting its database record or Discord message. The API marks it inactive first, then best-effort disables the original Discord button and records the existing metadata-only audit event.
 - If Discord cannot update the retained message, the Dashboard explains that the panel is still inactive and the bot will reject button interactions from it. Already-inactive panels are idempotent; publishing remains available through the existing prefix/slash bot command.
-- API and Dashboard regressions cover guild-scoped permission checks, audit metadata, Discord HTTP/network failures, already-inactive state and UI refresh. Production rollout follows PR #385 and Railway verification.
+- API and Dashboard regressions cover guild-scoped permission checks, audit metadata, Discord HTTP/network failures, already-inactive state and UI refresh. PR #385 merged as `8a3339852a2eb612e20e0c4955f5030ace6831c8`; PR and post-merge CI passed 7/7 jobs, and Bot/API/Dashboard are deployed and runtime-verified on Railway.
 

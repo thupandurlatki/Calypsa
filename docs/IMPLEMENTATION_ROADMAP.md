@@ -7322,7 +7322,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] No deletions, destructive DB operations, schema/data changes, paid Railway agents, VMs or automations. Issue #172 remains open pending a separately approved, billable Railway Agent dispatch.
 
 
-### Part 781 — Dashboard persistent ticket-panel deactivation (implementation and CI complete; production rollout pending)
+### Part 781 — Dashboard persistent ticket-panel deactivation (completed 2027-01-02)
 
 - [x] Add the guild-scoped `DELETE /api/v1/guilds/{guild_id}/community/ticket-panels/{panel_id}` endpoint with `community.manage` checked before database access.
 - [x] Persist the inactive state first through the existing `CommunityWorkflowService`; retain both the database panel record and Discord message.
@@ -7330,7 +7330,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Record the existing metadata-only `ticket_panel_deactivated` audit event and include whether Discord message editing succeeded.
 - [x] Add an active-only Dashboard action, stale-request invalidation, reload after mutation and clear feedback when the retained Discord message cannot be updated.
 - [x] Add API tests for guild scope, permission-before-DB, component payload, audit metadata, Discord 403/404/500/502/503/504 responses, unexpected transport timeout and already-inactive idempotency/no PATCH; add a Dashboard test for post-action refresh, inactive action hiding and warning state.
-- [x] PR CI #53294565203 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,661 tests (44 environment-gated skips), PostgreSQL restore integration passed, Dashboard suite passed 149 tests/build, security-quality and container builds passed.
-- [x] Gemini advisory review completed; its two observations were checked against the exact helper signature and `AuditLogService.record()` commit behavior and required no code change. Free Nemotron review is being re-run independently.
-- [ ] Merge PR #385 after final review/CI; deploy and verify Bot/API/Dashboard on Railway production; update final deployment IDs and runtime evidence.
+- [x] Final PR CI #53295465601 and post-merge CI #53295732680 each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,665 tests (44 environment-gated skips); PostgreSQL restore integration, Dashboard 149 tests/build, security-quality and container builds passed. The earlier run #53295190922 caught a missing README Part 781 release-history heading; the heading was added and the final matrix passed.
+- [x] Gemini advisory review of the final code head found no actionable findings. Nemotron review suggestions were triaged: unreachable response combinations and guild-reset behavior were checked against the service/React effect; unexpected transport exceptions are now logged and handled; already-inactive idempotency is explicitly tested. The final on-demand free Nemotron review was skipped because the shared daily free quota was exhausted; no paid fallback was used.
+- [x] PR #385 merged as `8a3339852a2eb612e20e0c4955f5030ace6831c8`; Railway Bot `f3936b98-c83f-4b8b-a558-687e512e9e3c`, API `e6968891-5802-4676-b1f5-cae9f2b681e1`, Dashboard `e2340698-7fdc-454f-bb88-79e5bb26ad18` deployed SUCCESS on the same commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] Runtime verifiers passed: Bot `7a2200ff-7bd0-4a78-90d1-8bd559c106da` (0 traceback matches/60s), API `b010f6c4-1d9b-4921-88ee-b7404ddc6110` (`/health/ready` HTTP 200/database connected, 739 ms), Dashboard `7537c1fb-73bc-4457-8be1-e32f164540ce` (public page showed SERVER MANAGEMENT, Connect your Discord account and Continue with Discord).
 - [x] No ticket/panel/message deletion, transcript exposure, schema migration, data reset, unrelated infrastructure/billing change or paid agent dispatch.
