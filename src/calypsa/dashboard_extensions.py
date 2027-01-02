@@ -1065,6 +1065,15 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
         limit = query_int("limit", 25)
         page = query_int("page", 1)
         status = params.get("status", "all")
+        if not 1 <= limit <= 25:
+            raise HTTPException(status_code=422, detail="limit must be between 1 and 25.")
+        if not 1 <= page <= 1000:
+            raise HTTPException(status_code=422, detail="page must be between 1 and 1000.")
+        if status not in {"all", "active", "inactive"}:
+            raise HTTPException(
+                status_code=422,
+                detail="status must be one of: all, active, inactive.",
+            )
         try:
             async with db.session() as session:
                 panels, has_more = await CommunityService(session).list_ticket_panels_page(
