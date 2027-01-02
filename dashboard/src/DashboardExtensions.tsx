@@ -560,6 +560,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       setTicketError("Opener ID must be a valid Discord snowflake.");
       return;
     }
+    // Never leave results from a previous filter/page visible while the new
+    // guild-scoped query is pending or fails.
+    setTicketRows([]);
+    setTicketHasMore(false);
     setTicketLoading(true);
     setTicketError("");
     try {
@@ -1199,7 +1203,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     <strong>Ticket inventory and history</strong>
                     <span>Guild-scoped metadata only · Transcript contents are never returned to the Dashboard.</span>
                   </div>
-                  <div className="operation-actions">
+                  <div className="operation-actions" role="group" aria-label="Ticket inventory pagination">
                     <label>
                       Ticket status
                       <select aria-label="Ticket status filter" className="secondary-button"
@@ -1257,7 +1261,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     <strong>Persistent ticket panels</strong>
                     <span>Publish, inspect and deactivate persistent ticket panels from the Dashboard.</span>
                   </div>
-                  <div className="operation-actions">
+                  <div className="operation-actions" role="group" aria-label="Ticket panel pagination">
                     <label>
                       Panel status
                       <select aria-label="Ticket panel status filter" className="secondary-button"
