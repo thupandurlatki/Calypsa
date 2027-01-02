@@ -913,3 +913,10 @@ No data, backups, branches, services or database records deleted.
 - Closed: PR #391 merged as `51a640491d45488aa4f49fb6a6014177cfbc8bdd`; issue #390 closed. PR CI #53300563269 and post-merge CI #53300805816 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,675 / 44 skipped, PostgreSQL restore integration, Dashboard 152 tests/build, security-quality and container builds passed. Gemini final-head review found no actionable findings.
 - Railway Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS; PostgreSQL unchanged. Verifiers: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 tracebacks/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (HTTP 200/database connected), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (server-management and Discord sign-in visible). Production 4/4 online, zero warnings/criticals/recent failures and no pending work.
 - No destructive DB or Discord operation, no deletion, paid agent/VM/automation, billing or unrelated infrastructure change.
+
+### 2027-01-02 — Part 784 Dashboard ticket settings hydration (issue #393)
+- Owner: ChatGPT implementation; branch `fix/part-784-dashboard-ticket-settings-hydration`.
+- Found an existing destructive-save risk: category/staff-role/transcript-channel form fields were never hydrated from `GuildTicketSettings`; saving one field could blank the other persisted values.
+- Adds safe ticket-settings metadata to the existing authenticated, guild-scoped `/community` response under `community.manage` and hydrates the three form fields on load/refresh/guild switch. No transcript data, new endpoint, schema or migration.
+- API/UI regression coverage added for configured/null settings and preserving unchanged fields when one field is edited. CI/review/merge/production verification pending.
+- No deletion, data reset, destructive DB/Discord operation, paid agent/model/VM/automation, billing or unrelated infrastructure change.

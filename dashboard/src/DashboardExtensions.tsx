@@ -24,6 +24,10 @@ type CommunityData = {
   giveaways: { id:number; prize:string; entrants:number; winners:string[]; ends_at:string|null; ended_at:string|null }[];
   tickets: { id:number; channel_id:string; opener_id:string; status:string; has_transcript:boolean }[];
   ticket_panels?: { id:number; channel_id:string; message_id:string; created_by:string; is_active:boolean; created_at:string|null }[];
+  ticket_settings?: {
+    category_id:string|null; staff_role_id:string|null; transcript_channel_id:string|null;
+    updated_by:string|null; updated_at:string|null;
+  };
   afk: { user_id:string; reason:string; since:string|null }[];
   invites?: { member_id:string; inviter_id:string|null; invite_code:string|null; source:string; joined_at:string|null; account_created_at:string|null; account_age_days_at_join:number|null; new_account_at_join:boolean }[];
   invite_leaderboard?: { inviter_id:string; invite_count:number }[];
@@ -530,6 +534,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       setLeaveMessage((communityData as CommunityData | null)?.settings.leave_message ?? "");
       setBoostChannel((communityData as CommunityData | null)?.settings.boost_channel_id ?? "");
       setBoostMessage((communityData as CommunityData | null)?.settings.boost_message ?? "");
+      const ticketSettings = (communityData as CommunityData | null)?.ticket_settings;
+      setTicketCategory(ticketSettings?.category_id ?? "");
+      setTicketStaffRole(ticketSettings?.staff_role_id ?? "");
+      setTicketTranscriptChannel(ticketSettings?.transcript_channel_id ?? "");
       setLoaded(true);
       if (caps.community) {
         void loadTicketPage(

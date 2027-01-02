@@ -647,11 +647,13 @@ def test_community_serializer_includes_guild_invite_attributions():
 @pytest.mark.asyncio
 async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bounded(monkeypatch):
     from contextlib import asynccontextmanager
+    from types import SimpleNamespace
 
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
     from calypsa.community import CommunityService
+    from calypsa.community_workflows import CommunityWorkflowService
     from calypsa.dashboard_extensions import register_dashboard_extension_routes
 
     captured = {"statements": [], "permissions": None}
@@ -679,6 +681,15 @@ async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bo
 
     monkeypatch.setattr(CommunityService, "top_invite_leaderboard", leaderboard)
 
+    async def ticket_settings(self, guild_id):
+        assert guild_id == 100
+        return SimpleNamespace(
+            category_id=123, staff_role_id=456, transcript_channel_id=789,
+            updated_by=42, updated_at=None,
+        )
+
+    monkeypatch.setattr(CommunityWorkflowService, "ticket_settings", ticket_settings)
+
     async def access(_request, guild_id, requested):
         assert guild_id == 100
         captured["permissions"] = requested
@@ -692,6 +703,10 @@ async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bo
     assert response.status_code == 200
     assert captured["permissions"] == ("community.manage",)
     assert response.json()["ticket_panels"] == []
+    assert response.json()["ticket_settings"] == {
+        "category_id": "123", "staff_role_id": "456", "transcript_channel_id": "789",
+        "updated_by": "42", "updated_at": None,
+    }
     panel_queries = [
         statement for statement in captured["statements"]
         if "community_ticket_panels" in str(statement)
@@ -1151,6 +1166,10 @@ def test_community_serializer_includes_ticket_panel_metadata_without_ticket_cont
     }
     assert "transcript" not in str(payload["ticket_panels"]).lower()
     assert "content" not in payload["ticket_panels"][0]
+    assert payload["ticket_settings"] == {
+        "category_id": None, "staff_role_id": None, "transcript_channel_id": None,
+        "updated_by": None, "updated_at": None,
+    }
 
 
 

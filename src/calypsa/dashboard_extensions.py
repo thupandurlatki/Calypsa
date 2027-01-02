@@ -428,6 +428,7 @@ def _serialize_community(
     settings, suggestions, reports, polls, giveaways, tickets, afk, invites,
     invite_leaderboard: list[dict[str, int]] | None = None,
     ticket_panels: list[CommunityTicketPanel] | None = None,
+    ticket_settings=None,
 ) -> dict[str, object]:
     return {
         "settings": {
@@ -471,6 +472,13 @@ def _serialize_community(
             "has_transcript": bool(row.transcript),
         } for row in tickets],
         "ticket_panels": [_serialize_ticket_panel(row) for row in (ticket_panels or [])],
+        "ticket_settings": {
+            "category_id": str(ticket_settings.category_id) if ticket_settings and ticket_settings.category_id else None,
+            "staff_role_id": str(ticket_settings.staff_role_id) if ticket_settings and ticket_settings.staff_role_id else None,
+            "transcript_channel_id": str(ticket_settings.transcript_channel_id) if ticket_settings and ticket_settings.transcript_channel_id else None,
+            "updated_by": str(ticket_settings.updated_by) if ticket_settings and ticket_settings.updated_by else None,
+            "updated_at": _iso(ticket_settings.updated_at) if ticket_settings else None,
+        },
         "afk": [{
             "user_id": str(row.user_id), "reason": str(row.reason)[:200], "since": _iso(row.since),
         } for row in afk],
@@ -1029,6 +1037,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     CommunityTicketPanel.id.desc(),
                 ).limit(25)
             )).all())
+            ticket_settings = await CommunityWorkflowService(session).ticket_settings(guild_id)
             afk = list((await session.scalars(
                 select(MemberAFK).where(
                     MemberAFK.guild_id == guild_id,
@@ -1045,7 +1054,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
             invite_leaderboard = await CommunityService(session).top_invite_leaderboard(guild_id, limit=10)
         return _serialize_community(
             settings, suggestions, reports, polls, giveaways, tickets, afk,
-            invite_attributions, invite_leaderboard, ticket_panels,
+            invite_attributions, invite_leaderboard, ticket_panels, ticket_settings,
         )
 
     @app.post("/api/v1/guilds/{guild_id}/community/ticket-panels", status_code=201, tags=["dashboard"])

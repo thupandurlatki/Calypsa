@@ -203,7 +203,11 @@ describe("DashboardExtensions guild isolation", () => {
   });
 
   it("pages and filters ticket history without exposing transcript contents", async () => {
-    const fetchMock = vi.fn(async (input: RequestInfo | URL): Promise<Response> => {
+    let currentTicketSettings = {
+      category_id: "400", staff_role_id: "500", transcript_channel_id: "600",
+      updated_by: "42", updated_at: "2027-01-02T10:00:00Z",
+    };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
       if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
@@ -214,8 +218,12 @@ describe("DashboardExtensions guild isolation", () => {
           leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
         },
         suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
-        ticket_panels: [], invites: [], invite_leaderboard: [],
+        ticket_panels: [], ticket_settings: currentTicketSettings, invites: [], invite_leaderboard: [],
       });
+      if (url.endsWith("/community/tickets/settings") && init?.method === "PUT") {
+        currentTicketSettings = JSON.parse(String(init.body ?? "{}"));
+        return jsonResponse({ ...currentTicketSettings, updated_by: "42", updated_at: "2027-01-02T10:01:00Z" });
+      }
       if (url.endsWith("/community/tickets?limit=25&page=1&status=all")) return jsonResponse({
         items: [
           { id: 10, channel_id: "500", opener_id: "700", status: "open", closed_by: null, created_at: "2027-01-02T10:00:00Z", closed_at: null, has_transcript: false },
@@ -253,6 +261,9 @@ describe("DashboardExtensions guild isolation", () => {
     expect(screen.getByText(/Closed by 702 · Closed /)).toBeInTheDocument();
     expect(screen.getByText("Transcript retained")).toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE TRANSCRIPT/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Ticket category ID")).toHaveValue("400");
+    expect(screen.getByLabelText("Ticket staff role ID")).toHaveValue("500");
+    expect(screen.getByLabelText("Transcript channel ID")).toHaveValue("600");
 
     fireEvent.change(screen.getByLabelText("Ticket status filter"), { target: { value: "closed" } });
     expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
@@ -268,6 +279,13 @@ describe("DashboardExtensions guild isolation", () => {
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input).endsWith("/community/tickets?limit=25&page=1&status=closed&member_id=701")
     )).toBe(true);
+
+    fireEvent.change(screen.getByLabelText("Transcript channel ID"), { target: { value: "601" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save ticket settings" }));
+    await waitFor(() => expect(currentTicketSettings).toEqual({
+      category_id: "400", staff_role_id: "500", transcript_channel_id: "601",
+    }));
+    await waitFor(() => expect(screen.getByLabelText("Transcript channel ID")).toHaveValue("601"));
   });
 
   it("publishes a persistent ticket panel from the selected text channel", async () => {
