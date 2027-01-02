@@ -7296,7 +7296,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Final Railway environment: Bot/API/Dashboard/PostgreSQL 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending deployment work. PostgreSQL unchanged. README Phase 16 marker advances through Part 779.
 
 
-## Part 779 — Dashboard ticket-panel inventory (complete)
+### Part 779 — Dashboard ticket-panel inventory (complete)
 
 - [x] Expose a read-only inventory of up to 25 persistent ticket panels through the authenticated, guild-scoped `/community` route using `community.manage`.
 - [x] Return exactly panel ID, channel ID, message ID, creator ID, active state and creation timestamp; do not expose ticket transcript/content.
