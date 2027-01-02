@@ -7353,7 +7353,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, schema migration, DB reset, paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change. Issue #172 remains open because its Railway Cloud Agent dispatch acceptance is billable and blocked by HTTP 402.
 
 
-### Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (implementation submitted; CI/release pending)
+### Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (completed 2027-01-02)
 
 - [x] Add guild-scoped GET /api/v1/guilds/{guild_id}/community/tickets guarded by community.manage before DB access.
 - [x] Add bounded newest-first pagination, all/open/closed/other status filters and optional opener-ID filtering.
@@ -7362,7 +7362,8 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Preserve existing close-ticket durable job path and prefix/slash ticket commands.
 - [x] Add service/API/UI regression coverage for guild scope, filters, pagination, transcript privacy and malformed/unauthorized requests.
 - [x] Update Dashboard API and feature-map docs.
-- [ ] Complete PR CI and advisory review; resolve actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
-- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
-- [ ] No ticket/transcript/message/panel/row/branch/resource deletion, schema migration, paid agent or billing/infrastructure change.
+- [x] Final PR CI #53300563269 and post-merge CI #53300805816 each passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,675 tests / 44 skipped; PostgreSQL restore integration, Dashboard 152 tests/build, security-quality and container builds passed. Gemini final-head review found no actionable findings.
+- [x] PR #391 merged as `51a640491d45488aa4f49fb6a6014177cfbc8bdd`; issue #390 closed. Railway Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
+- [x] Runtime verifiers passed: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 traceback matches/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (`/health/ready` HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (public server-management page and Discord sign-in action visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
+- [x] README release marker, release checklist, shared memory and coordination updated with final production evidence.
+- [x] No ticket/transcript/message/panel/row/branch/service/resource deletion, schema migration or data reset; no paid agent/model/VM/automation dispatch, billing or unrelated infrastructure change.

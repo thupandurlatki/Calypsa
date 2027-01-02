@@ -2175,15 +2175,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, no schema/data reset, no paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change.
 
 
-## Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (release pending)
+## Part 783 — Paginated Dashboard ticket inventory and closed-ticket history (completed 2027-01-02)
 - [x] Add community.manage-protected guild-scoped ticket inventory API.
 - [x] Add bounded pagination, status and opener filters with stable newest-first ordering.
 - [x] Return only ticket metadata and a boolean transcript-available marker; never return transcript text.
 - [x] Add Dashboard ticket status/opener filters, pagination, busy/error/empty states and stale-request guards.
 - [x] Preserve queued bot close behavior and existing prefix/slash ticket commands.
 - [x] Add service/API/UI regression coverage and update API/feature docs.
-- [ ] PR CI and advisory review pass; resolve all actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
-- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
-- [ ] Update README release marker, roadmap, shared memory and coordination.
+- [x] PR #391 merged as `51a640491d45488aa4f49fb6a6014177cfbc8bdd`; Gemini final-head review found no actionable findings. PR CI #53300563269 and post-merge CI #53300805816 each passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,675 tests / 44 skipped; PostgreSQL restore integration, Dashboard 152 tests/build, security-quality and container builds passed.
+- [x] Railway Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged.
+- [x] Runtime verifiers: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 tracebacks/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (SERVER MANAGEMENT and Discord sign-in visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- [x] README release marker, roadmap, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
