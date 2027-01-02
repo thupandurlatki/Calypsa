@@ -2188,7 +2188,7 @@ Use this checklist for every production release. CI success and production appro
 - [x] README release marker, roadmap, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
-## Part 784 — Dashboard ticket settings hydration (release pending) (released and production-verified)
+## Part 784 — Dashboard ticket settings hydration (released and production-verified)
 - [x] Include current ticket category, staff role, transcript destination and safe update metadata in the guild-scoped community response.
 - [x] Hydrate selected guild ticket settings before edits so saving one field does not silently clear other stored fields.
 - [x] Add API and Dashboard regression coverage for configured/empty state and save preservation.
@@ -2199,27 +2199,27 @@ Use this checklist for every production release. CI success and production appro
 - [x] Update README release marker, roadmap, shared memory and coordination.
 - [x] No ticket/settings/message/panel/row/branch/resource deletion, schema migration/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
-## Part 785 — Dashboard ticket operations summary (release pending) (released and production-verified)
+## Part 785 — Dashboard ticket operations summary (released and production-verified)
 - [x] Add accurate guild-scoped aggregate counts for open/closed/other tickets and active/inactive panels to the `community.manage` response.
 - [x] Render summary counts separately from paginated ticket detail rows; do not load transcript content.
 - [x] Add API/UI regressions and preserve bot `;ticket stats`/`/ticket stats` behavior.
 - [x] Update Dashboard API and feature-map docs.
-- [ ] PR CI and advisory review pass; resolve all actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
-- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
-- [ ] Update README release marker, roadmap, shared memory and coordination.
+- [x] PR CI and advisory review pass; resolve all actionable findings.
+- [x] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [x] Verify Bot runtime logs, API readiness/database connection and public Dashboard.
+- [x] Update README release marker, roadmap, shared memory and coordination.
 - [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
 
-## Part 786 — Confirmed single-member Dashboard moderation (release pending) (released and production-verified)
+## Part 786 — Confirmed single-member Dashboard moderation (released and production-verified)
 - [x] Action-specific moderation permission gates before DB session access.
 - [x] Strict single-target snowflake, action allowlist, 1–1,000 character reason and exact typed confirmation.
 - [x] Timeout-only duration validation (1 second–28 days); reject duration on other actions.
 - [x] API queues existing durable moderation worker job only; no direct Discord side effects.
 - [x] Worker delegates to `ModerationService.execute` for live membership, role hierarchy, Discord permissions, exemptions and RBAC revalidation.
 - [x] Dashboard capability flags and confirmed single-member form.
-- [ ] CI, worker ambiguity regression, and advisory review pass.
-- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [x] CI, worker ambiguity regression, and advisory review pass.
+- [x] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
 - [x] Bot/API/Dashboard Railway verifiers pass.
 - [x] Update README release marker, issue state, roadmap and agent handoff.
 - [x] No bulk moderation, schema migration, data reset, deletions, paid AI/VM/automation or billing/infrastructure change.
