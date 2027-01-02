@@ -605,7 +605,7 @@ export default function DashboardOperations({
     && massbanReason.trim().length > 0 && massbanConfirmation === massbanConfirmationPhrase;
   if (
     !canManageBackups && !canViewAutomation && !canViewMassban
-    && !canViewCaseNoteTools
+    && !canViewCaseNoteTools && !canViewModerationActions
   ) return null;
 
   return (
