@@ -7329,7 +7329,7 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] Best-effort disable the exact persistent button custom ID on the original Discord message. The existing component handler remains database-authoritative if Discord denies, rate-limits or cannot complete the edit.
 - [x] Record the existing metadata-only `ticket_panel_deactivated` audit event and include whether Discord message editing succeeded.
 - [x] Add an active-only Dashboard action, stale-request invalidation, reload after mutation and clear feedback when the retained Discord message cannot be updated.
-- [x] Add API tests for guild scope, permission-before-DB, component payload, audit metadata and Discord failure statuses; add a Dashboard test for post-action refresh and warning state.
+- [x] Add API tests for guild scope, permission-before-DB, component payload, audit metadata, Discord 403/404/500/502/503/504 responses, unexpected transport timeout and already-inactive idempotency/no PATCH; add a Dashboard test for post-action refresh, inactive action hiding and warning state.
 - [x] PR CI #53294565203 passed 7/7 jobs; Python 3.11/3.12/3.13 each passed 1,661 tests (44 environment-gated skips), PostgreSQL restore integration passed, Dashboard suite passed 149 tests/build, security-quality and container builds passed.
 - [x] Gemini advisory review completed; its two observations were checked against the exact helper signature and `AuditLogService.record()` commit behavior and required no code change. Free Nemotron review is being re-run independently.
 - [ ] Merge PR #385 after final review/CI; deploy and verify Bot/API/Dashboard on Railway production; update final deployment IDs and runtime evidence.
