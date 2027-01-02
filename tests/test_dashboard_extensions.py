@@ -6,6 +6,7 @@ from calypsa.dashboard_extensions import (
     AuditSettingsPayload,
     CommunitySettingsPayload,
     TicketClosePayload,
+    TicketPanelPublishPayload,
     ModStatsQueryPayload,
     ReactionPanelOptionPayload,
     ReactionPanelPayload,
@@ -1201,3 +1202,200 @@ def test_audit_reliability_settings_payload_bounds_cooldown():
                 "reliability_alerts_enabled": True,
                 "reliability_cooldown_seconds": invalid,
             })
+
+
+def test_ticket_panel_publish_payload_requires_a_strict_snowflake():
+    payload = TicketPanelPublishPayload.model_validate({"channel_id": "123456789012345678"})
+    assert payload.channel_id == "123456789012345678"
+    with pytest.raises(ValidationError):
+        TicketPanelPublishPayload.model_validate({"channel_id": 123456789012345678})
+    with pytest.raises(ValidationError):
+        TicketPanelPublishPayload.model_validate({"channel_id": "123", "is_active": True})
+
+
+def test_dashboard_ticket_panel_publish_is_guild_scoped_audited_and_activates_after_persistence(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.audit_logging import AuditLogService
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    captured = {"discord": [], "created": None, "activated": None, "audit": []}
+    async def ticket_settings(self, guild_id):
+        assert guild_id == 100
+        return SimpleNamespace(category_id=777, staff_role_id=888)
+
+    async def create_panel(self, guild_id, channel_id, message_id, actor_id):
+        captured["created"] = (guild_id, channel_id, message_id, actor_id)
+        return SimpleNamespace(id=22)
+
+    async def activate_panel(self, panel_id, guild_id):
+        captured["activated"] = (panel_id, guild_id)
+        return True
+
+    async def discord_request(method, path, *, payload=None, allow_not_found=False):
+        captured["discord"].append((method, path, payload))
+        if method == "GET":
+            return [
+                {"id": "123", "type": 0},
+                {"id": "777", "type": 4},
+            ]
+        if method == "POST":
+            return {"id": "456"}
+        return None
+
+    async def record(self, guild_id, event_type, **kwargs):
+        captured["audit"].append((guild_id, event_type, kwargs))
+
+    monkeypatch.setattr(CommunityWorkflowService, "ticket_settings", ticket_settings)
+    monkeypatch.setattr(CommunityWorkflowService, "create_ticket_panel", create_panel)
+    monkeypatch.setattr(CommunityWorkflowService, "activate_ticket_panel", activate_panel)
+    monkeypatch.setattr(AuditLogService, "record", record)
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        assert guild_id == 100
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/guilds/100/community/ticket-panels",
+            json={"channel_id": "123"},
+        )
+
+    assert response.status_code == 201
+    assert response.json() == {
+        "panel_id": 22, "channel_id": "123", "message_id": "456", "is_active": True,
+    }
+    assert captured["created"] == (100, 123, 456, 42)
+    assert captured["activated"] == (22, 100)
+    assert [item[:2] for item in captured["discord"]] == [
+        ("GET", "/guilds/100/channels"),
+        ("POST", "/channels/123/messages"),
+        ("PATCH", "/channels/123/messages/456"),
+    ]
+    assert captured["discord"][1][2]["embeds"][0]["title"] == "Need help? Open a support ticket"
+    assert captured["discord"][1][2]["allowed_mentions"] == {"parse": []}
+    assert captured["discord"][2][2]["components"][0]["components"][0]["custom_id"] == "calypsa_ticket_open:22"
+    assert captured["audit"][0][0:2] == (100, "ticket_panel_published")
+    assert captured["audit"][0][2]["details"] == {"panel_id": 22, "message_id": 456}
+
+
+def test_dashboard_ticket_panel_publish_rejects_foreign_or_non_text_channels_before_posting(monkeypatch):
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    calls = []
+    async def ticket_settings(self, guild_id):
+        return SimpleNamespace(category_id=777, staff_role_id=888)
+
+    async def discord_request(method, path, *, payload=None, allow_not_found=False):
+        calls.append((method, path))
+        if method == "GET":
+            return [{"id": "777", "type": 4}, {"id": "123", "type": 2}]
+        raise AssertionError("invalid channel must never create a Discord message")
+
+    monkeypatch.setattr(CommunityWorkflowService, "ticket_settings", ticket_settings)
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/community/ticket-panels", json={"channel_id": "123"})
+    assert response.status_code == 422
+    assert calls == [("GET", "/guilds/100/channels")]
+
+
+def test_dashboard_ticket_panel_publish_never_retries_an_uncertain_discord_post(monkeypatch):
+    from contextlib import asynccontextmanager
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from calypsa.community_workflows import CommunityWorkflowService
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    calls = []
+    async def ticket_settings(self, guild_id):
+        return type("Settings", (), {"category_id": 777, "staff_role_id": 888})()
+
+    async def discord_request(method, path, *, payload=None, allow_not_found=False):
+        calls.append((method, path))
+        if method == "GET":
+            return [{"id": "123", "type": 0}, {"id": "777", "type": 4}]
+        raise HTTPException(status_code=503, detail="uncertain transport")
+
+    monkeypatch.setattr(CommunityWorkflowService, "ticket_settings", ticket_settings)
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            yield object()
+
+    async def access(_request, guild_id, requested):
+        return Database(), 42, {}, {"community.manage": True}
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/community/ticket-panels", json={"channel_id": "123"})
+    assert response.status_code == 503
+    assert "Check the selected channel before trying again" in response.json()["detail"]
+    assert calls == [
+        ("GET", "/guilds/100/channels"),
+        ("POST", "/channels/123/messages"),
+    ]
+
+
+def test_dashboard_ticket_panel_publish_requires_community_manage_before_database_or_discord(monkeypatch):
+    from contextlib import asynccontextmanager
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized publish must not access the database")
+            yield None
+
+    async def access(_request, guild_id, requested):
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, {}
+
+    async def discord_request(*_args, **_kwargs):
+        raise AssertionError("unauthorized publish must not call Discord")
+
+    monkeypatch.setattr("calypsa.dashboard_extensions._discord_api_request", discord_request)
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.post("/api/v1/guilds/100/community/ticket-panels", json={"channel_id": "123"})
+    assert response.status_code == 403

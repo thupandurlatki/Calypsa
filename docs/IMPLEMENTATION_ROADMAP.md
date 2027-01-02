@@ -7335,3 +7335,18 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] PR #385 merged as `8a3339852a2eb612e20e0c4955f5030ace6831c8`; Railway Bot `f3936b98-c83f-4b8b-a558-687e512e9e3c`, API `e6968891-5802-4676-b1f5-cae9f2b681e1`, Dashboard `e2340698-7fdc-454f-bb88-79e5bb26ad18` deployed SUCCESS on the same commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. All four services online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - [x] Runtime verifiers passed: Bot `7a2200ff-7bd0-4a78-90d1-8bd559c106da` (0 traceback matches/60s), API `b010f6c4-1d9b-4921-88ee-b7404ddc6110` (`/health/ready` HTTP 200/database connected, 739 ms), Dashboard `7537c1fb-73bc-4457-8be1-e32f164540ce` (public page showed SERVER MANAGEMENT, Connect your Discord account and Continue with Discord).
 - [x] No ticket/panel/message deletion, transcript exposure, schema migration, data reset, unrelated infrastructure/billing change or paid agent dispatch.
+
+
+### Part 782 — Dashboard persistent ticket-panel publishing (implementation submitted; CI/release pending)
+
+- [x] Add guild-scoped `POST /api/v1/guilds/{guild_id}/community/ticket-panels`, requiring `community.manage` before database or Discord access.
+- [x] Validate the selected channel against the requested guild's live channel list, require a text channel and an existing configured ticket category.
+- [x] Publish one inert placeholder, persist the panel binding inactive, activate the persistent component only after persistence, then activate the DB row and record metadata-only audit details.
+- [x] On component activation failure, retain the row/message, best-effort remove components and enforce inactive state. Ambiguous Discord POST outcomes are never automatically retried.
+- [x] Add the Dashboard text-channel picker, busy/validation state, single-attempt POST, success feedback and inventory refresh while preserving existing prefix/slash publishing commands.
+- [x] Add API payload, guild/RBAC, invalid-channel, staged-activation, audit and no-retry tests; add Dashboard success and uncertain-outcome/no-retry tests.
+- [x] Update Dashboard API and feature-map documentation.
+- [ ] Complete PR #388 CI and advisory review, fix all actionable findings, and merge only after required checks pass.
+- [ ] Deploy Bot/API/Dashboard from the merged main commit and verify runtime health; PostgreSQL must remain unchanged.
+- [ ] Update README, release checklist, shared memory and coordination with final commit/deployment/verifier evidence.
+- [ ] Confirm no panel, message, ticket, transcript, database row, branch, service or resource is deleted; no schema migration or paid agent/billing operation is introduced.

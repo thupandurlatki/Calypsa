@@ -270,6 +270,7 @@ export default function DashboardExtensions({ guildId }: Props) {
   const [notice, setNotice] = useState("");
   const [community, setCommunity] = useState<CommunityData | null>(null);
   const [ticketPanelRows, setTicketPanelRows] = useState<NonNullable<CommunityData["ticket_panels"]>>([]);
+  const [ticketPanelChannel, setTicketPanelChannel] = useState("");
   const [ticketPanelPage, setTicketPanelPage] = useState(1);
   const [ticketPanelStatus, setTicketPanelStatus] = useState<TicketPanelStatus>("all");
   const [ticketPanelHasMore, setTicketPanelHasMore] = useState(false);
@@ -473,6 +474,10 @@ export default function DashboardExtensions({ guildId }: Props) {
       if (!channelRows.some(channel => channel.id === channelTarget)) {
         setChannelTarget(channelRows[0]?.id ?? "");
       }
+      const ticketPanelChannels = channelRows.filter(channel => channel.type === 0);
+      if (!ticketPanelChannels.some(channel => channel.id === ticketPanelChannel)) {
+        setTicketPanelChannel(ticketPanelChannels[0]?.id ?? "");
+      }
       const textRows = channelRows.filter(channel => channel.type === 0 || channel.type === 5);
       const slowmodeRows = channelRows.filter(channel => [0, 5, 15, 16].includes(channel.type));
       if (!slowmodeRows.some(channel => channel.id === slowmodeTarget)) {
@@ -547,6 +552,46 @@ export default function DashboardExtensions({ guildId }: Props) {
         activeGuildIdRef.current === requestedGuildId
         && ticketPanelRequestVersionRef.current === requestVersion
       ) setTicketPanelLoading(false);
+    }
+  }
+
+  async function publishTicketPanel() {
+    const requestedGuildId = guildId;
+    if (!ticketPanelChannel) {
+      setTicketPanelError("Choose a text channel before publishing a ticket panel.");
+      return;
+    }
+    ticketPanelRequestVersionRef.current += 1;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setTicketPanelError("");
+    try {
+      const result = await request<{
+        panel_id: number; channel_id: string; message_id: string; is_active: boolean;
+      }>(base + "/community/ticket-panels", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel_id: ticketPanelChannel }),
+      });
+      if (activeGuildIdRef.current !== requestedGuildId) return;
+      if (
+        !result || !Number.isSafeInteger(result.panel_id) || result.panel_id <= 0
+        || result.channel_id !== ticketPanelChannel || !/^[0-9]{1,20}$/.test(result.message_id)
+        || result.is_active !== true
+      ) {
+        throw new Error("Ticket panel publication response was invalid. Check the channel before trying again.");
+      }
+      setNotice("Ticket panel #" + result.panel_id + " published successfully.");
+      setTicketPanelPage(1);
+      setLoaded(false);
+      void loadTicketPanelPage(1, ticketPanelStatus);
+    } catch (reason) {
+      if (activeGuildIdRef.current === requestedGuildId) {
+        setError(reason instanceof Error ? reason.message : "Ticket panel publication could not be confirmed. Check the channel before trying again.");
+      }
+    } finally {
+      if (activeGuildIdRef.current === requestedGuildId) setBusy(false);
     }
   }
 
@@ -1060,7 +1105,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                 <li key="ticket-panels-heading">
                   <div>
                     <strong>Persistent ticket panels</strong>
-                    <span>Read-only inventory · Publishing and deactivation remain bot-only.</span>
+                    <span>Publish, inspect and deactivate persistent ticket panels from the Dashboard.</span>
                   </div>
                   <div className="operation-actions">
                     <label>
@@ -1081,6 +1126,28 @@ export default function DashboardExtensions({ guildId }: Props) {
                   </div>
                   {ticketPanelLoading && <small>Loading ticket panels…</small>}
                   {ticketPanelError && <p role="alert">{ticketPanelError}</p>}
+                </li>
+                <li key="ticket-panel-publish">
+                  <form className="operations-form" aria-label="Publish ticket panel" onSubmit={event => {
+                    event.preventDefault();
+                    void publishTicketPanel();
+                  }}>
+                    <label>
+                      <span>Panel channel</span>
+                      <select aria-label="Ticket panel channel" value={ticketPanelChannel}
+                        onChange={event => setTicketPanelChannel(event.target.value)} required>
+                        <option value="">Choose a text channel</option>
+                        {managementChannels.filter(channel => channel.type === 0).map(channel => (
+                          <option key={channel.id} value={channel.id}>#{channel.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="submit" className="secondary-button"
+                      disabled={busy || ticketPanelLoading || !ticketPanelChannel}>
+                      Publish ticket panel
+                    </button>
+                    <p className="muted operations-wide">Calypsa posts an inert placeholder first, then activates its persistent ticket button only after the panel is safely registered. Discord publish requests are never automatically retried.</p>
+                  </form>
                 </li>
                 {ticketPanelRows.map(item => (
                   <li key={"tp"+item.id}>

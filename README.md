@@ -2852,3 +2852,14 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - If Discord cannot update the retained message, the Dashboard explains that the panel is still inactive and the bot will reject button interactions from it. Already-inactive panels are idempotent; publishing remains available through the existing prefix/slash bot command.
 - API and Dashboard regressions cover guild-scoped permission checks, audit metadata, Discord HTTP/network failures, already-inactive state and UI refresh. PR #385 merged as `8a3339852a2eb612e20e0c4955f5030ace6831c8`; PR and post-merge CI passed 7/7 jobs, and Bot/API/Dashboard are deployed and runtime-verified on Railway.
 
+
+
+### Part 782 — Dashboard persistent ticket-panel publishing
+
+- Extended Management adds a text-channel picker and a publish action alongside the existing persistent panel inventory, pagination, status filters and deactivation controls.
+- The guild-scoped `POST /api/v1/guilds/{guild_id}/community/ticket-panels` endpoint requires `community.manage`, validates the selected channel against the requested guild and verifies the configured ticket category.
+- Publication is staged: post one inert placeholder, persist the panel binding inactive, add the persistent button only after the row exists, then activate the database row. The bot's existing component handler remains database-authoritative.
+- Component activation failures retain the row/message, best-effort clear components and preserve inactive state. Ambiguous Discord POST outcomes are not automatically retried; staff are told to inspect the channel before retrying. Successful publication writes metadata-only `ticket_panel_published` audit metadata.
+- Existing prefix/slash `;ticket panel` and `/ticket panel` commands remain supported. No ticket transcript, panel, message or database row is deleted; no schema migration is required.
+- API tests cover strict payloads, permission-before-DB/Discord, guild text-channel validation, staged persistence/activation, audit metadata and ambiguous POST no-retry. Dashboard tests cover successful publication and no retry after an uncertain API response.
+- PR #388 is open; CI and review are being completed before merge and production rollout.

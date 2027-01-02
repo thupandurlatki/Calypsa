@@ -200,6 +200,95 @@ describe("DashboardExtensions guild isolation", () => {
     });
   });
 
+  it("publishes a persistent ticket panel from the selected text channel", async () => {
+    let published = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/ticket-panels") && init?.method === "POST") {
+        published = true;
+        return jsonResponse({ panel_id: 22, channel_id: "123", message_id: "456", is_active: true });
+      }
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: published ? [{ id: 22, channel_id: "123", message_id: "456", created_by: "42", is_active: true, created_at: "2027-01-02T10:00:00Z" }] : [],
+        limit: 25, page: 1, status: "all", has_more: false,
+      });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [{ id: "123", name: "support", type: 0, parent_id: null, position: 1 }] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
+    expect(screen.getByLabelText("Ticket panel channel")).toHaveValue("123");
+    fireEvent.click(screen.getByRole("button", { name: "Publish ticket panel" }));
+    expect(await screen.findByText("Ticket panel #22 published successfully.")).toBeInTheDocument();
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.filter(([input, init]) =>
+        String(input).endsWith("/community/ticket-panels") && init?.method === "POST"
+      );
+      expect(calls).toHaveLength(1);
+      expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ channel_id: "123" });
+    });
+    expect(await screen.findByText("Ticket panel #22 · Active")).toBeInTheDocument();
+  });
+
+  it("does not retry a ticket-panel publish after an uncertain API response", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = String(input);
+      if (url.endsWith("/dashboard-extensions")) return jsonResponse({ ...capabilities, community: true });
+      if (url.endsWith("/social")) return jsonResponse({ counters: [], custom_commands: [], starboard: null, sticky: [] });
+      if (url.endsWith("/community")) return jsonResponse({
+        settings: {
+          suggestion_channel_id: null, report_channel_id: null, welcome_channel_id: null,
+          welcome_message: null, welcome_dm_message: null, welcome_include_bots: false,
+          leave_channel_id: null, leave_message: null, boost_channel_id: null, boost_message: null,
+        },
+        suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
+        ticket_panels: [], invites: [], invite_leaderboard: [],
+      });
+      if (url.endsWith("/community/ticket-panels") && init?.method === "POST") {
+        return new Response(JSON.stringify({ detail: "Discord's response to publishing was uncertain. Check the selected channel before trying again." }), {
+          status: 503, headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({ items: [], limit: 25, page: 1, status: "all", has_more: false });
+      if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [{ id: "123", name: "support", type: 0, parent_id: null, position: 1 }] });
+      if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
+      if (url.endsWith("/roles/catalog")) return jsonResponse({ roles: [] });
+      if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
+      if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
+      if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
+      throw new Error("Unexpected Dashboard Extensions request: " + url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<DashboardExtensions guildId="100" />);
+    fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
+    expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Publish ticket panel" }));
+    expect(await screen.findByText(/Discord's response to publishing was uncertain/)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([input, init]) =>
+      String(input).endsWith("/community/ticket-panels") && init?.method === "POST"
+    )).toHaveLength(1);
+  });
+
   it("deactivates an active ticket panel and explains when Discord message cleanup fails", async () => {
     let deactivated = false;
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
