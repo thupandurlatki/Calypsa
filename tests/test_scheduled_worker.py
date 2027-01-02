@@ -1654,3 +1654,21 @@ async def test_dashboard_member_role_worker_rejects_control_characters_before_di
             "role_id": 234,
             "reason": "Bad\nreason",
         }, 98)
+
+
+@pytest.mark.asyncio
+async def test_dashboard_moderation_worker_rejects_control_characters_before_discord_access():
+    from types import SimpleNamespace
+
+    from calypsa.scheduler import SchedulerError
+    from calypsa.scheduled_worker import ScheduledJobWorker
+
+    worker = ScheduledJobWorker(SimpleNamespace(), object())
+    with pytest.raises(SchedulerError, match="payload is invalid"):
+        await worker._execute_moderation_action(100, {
+            "actor_id": 42,
+            "target_user_id": 123,
+            "action": "warn",
+            "reason": "Bad\\nreason",
+            "duration_seconds": None,
+        }, 99)
