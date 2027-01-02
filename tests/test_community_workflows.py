@@ -711,3 +711,88 @@ async def test_open_ticket_staff_queue_does_not_load_private_transcripts():
                 _ = ticket.transcript
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_ticket_inventory_is_guild_scoped_filtered_paginated_and_transcript_free():
+    from calypsa.models import CommunityTicket
+
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+
+            async def close_ticket(guild_id, channel_id, opener_id, closer_id):
+                ticket = await service.create_ticket(guild_id, channel_id, opener_id)
+                current = await service.ticket(channel_id)
+                assert current is not None
+                assert await service.close_ticket(current, closer_id, "PRIVATE TRANSCRIPT MUST NOT BE SELECTED")
+                return ticket
+
+            open_first = await service.create_ticket(10, 100, 20)
+            open_second = await service.create_ticket(10, 101, 21)
+            closed_first = await close_ticket(10, 102, 22, 23)
+            other = await service.create_ticket(10, 103, 24)
+            foreign = await close_ticket(11, 104, 20, 20)
+            other_row = await session.get(CommunityTicket, other.id)
+            assert other_row is not None
+            other_row.status = "closing"
+            await session.commit()
+
+        async with sessions() as session:
+            service = CommunityWorkflowService(session)
+            first_page, has_more = await service.list_tickets_page(10, limit=2, page=1)
+            assert [row.id for row in first_page] == [other.id, closed_first.id]
+            assert has_more is True
+            assert all("transcript" not in row._mapping for row in first_page)
+            assert all(type(row.has_transcript) is bool for row in first_page)
+            assert first_page[1].has_transcript is True
+
+            second_page, has_more = await service.list_tickets_page(10, limit=2, page=2)
+            assert [row.id for row in second_page] == [open_second.id, open_first.id]
+            assert has_more is False
+
+            open_rows, has_more = await service.list_tickets_page(10, status="open")
+            assert {row.id for row in open_rows} == {open_first.id, open_second.id}
+            assert has_more is False
+
+            closed_rows, has_more = await service.list_tickets_page(10, status="closed")
+            assert [row.id for row in closed_rows] == [closed_first.id]
+            assert has_more is False
+
+            other_rows, has_more = await service.list_tickets_page(10, status="other")
+            assert [row.id for row in other_rows] == [other.id]
+            assert has_more is False
+
+            member_rows, has_more = await service.list_tickets_page(10, opener_id=22)
+            assert [row.id for row in member_rows] == [closed_first.id]
+            assert has_more is False
+            assert foreign.id not in {row.id for row in await service.list_tickets_page(10, limit=25)[0]}
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_dashboard_ticket_inventory_rejects_invalid_filters_before_query():
+    from unittest.mock import AsyncMock, Mock
+
+    session = Mock()
+    session.execute = AsyncMock()
+    service = CommunityWorkflowService(session)
+    for guild_id, limit, page, status, opener_id in [
+        (True, 25, 1, "all", None),
+        (1, 0, 1, "all", None),
+        (1, 26, 1, "all", None),
+        (1, 25, 0, "all", None),
+        (1, 25, 1001, "all", None),
+        (1, 25, 1, "unknown", None),
+        (1, 25, 1, True, None),
+        (1, 25, 1, "all", True),
+        (1, 25, 1, "all", 0),
+    ]:
+        with pytest.raises(ValueError):
+            await service.list_tickets_page(guild_id, limit, page, status, opener_id)
+    session.execute.assert_not_awaited()
