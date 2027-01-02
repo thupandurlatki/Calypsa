@@ -782,7 +782,7 @@ export default function DashboardOperations({
           <p className="operations-summary">Backups, scheduled messages and controlled recovery tools in one place.</p>
         </div>
         <button type="button" className="secondary-button" aria-expanded={open}
-          onClick={() => setOpen(value => !value)}>
+          onClick={() => { if (open) setOpen(false); else { setLoaded(false); setOpen(true); } }}>
           {open ? "Close operations" : "Open operations"}
         </button>
       </div>
