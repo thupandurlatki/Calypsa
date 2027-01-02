@@ -552,8 +552,12 @@ export default function DashboardExtensions({ guildId }: Props) {
     const requestedGuildId = guildId;
     const requestVersion = ++ticketRequestVersionRef.current;
     const normalizedMemberId = memberId.trim();
-    if (normalizedMemberId && !/^[0-9]{1,20}$/.test(normalizedMemberId)) {
-      setTicketError("Opener ID must contain 1–20 digits.");
+    if (normalizedMemberId && (
+      !/^[0-9]{1,19}$/.test(normalizedMemberId)
+      || BigInt(normalizedMemberId) > 9223372036854775807n
+    )) {
+      setTicketLoading(false);
+      setTicketError("Opener ID must be a valid Discord snowflake.");
       return;
     }
     setTicketLoading(true);
@@ -1213,7 +1217,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     }}>
                       <label>
                         <span>Opener Discord ID</span>
-                        <input aria-label="Ticket opener Discord ID" inputMode="numeric" maxLength={20}
+                        <input aria-label="Ticket opener Discord ID" inputMode="numeric" maxLength={19}
                           value={ticketMemberInput} disabled={ticketLoading}
                           onChange={event => setTicketMemberInput(event.target.value)} placeholder="Optional member ID" />
                       </label>
