@@ -750,3 +750,11 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Part 772 moderation pagination deduplication was implemented in PR #362, merged as `c4b4e0afe0274a2280b4385904bdd7b972574c10`; PR CI #3570 and post-merge CI #3571 passed 7/7. Deduplication uses stable case IDs within a response and across appended pages while preserving order, cursor, filters and guild/request-generation guards. Gemini/Nemotron review notes were verified against the implementation and fixture; no actionable finding remained.
 - The documentation-only PR #363 is superseded by Part 774's reconciled records; it must not be merged as-is because its branch contains stale deployment-blocker statements and predates the production closeout.
 - No DB/schema/data, secrets/variables, service/volume, billing or infrastructure changes; no deletions or paid agent dispatch.
+
+
+## Part 775 implementation handoff (2027-01-02)
+- Issue #368 / branch fix/part-775-moderation-cursor-progress hardens Dashboard moderation-case pagination. Before this part, loadModerationCases(append=true) deduplicated IDs but assigned payload.next_cursor without verifying progress. An equal or increasing cursor could leave the Load more action available indefinitely and repeat the same/overlapping API page.
+- Implementation validates the cursor as a positive safe integer. Initial loads accept a valid cursor; appended pages accept it only when it is strictly less than the previous cursor. Invalid, null, equal or increasing cursors terminate pagination while preserving already loaded cases.
+- Added a Dashboard regression where an appended page returns an increasing cursor. Existing pagination regression is updated to return the same cursor and assert that Load more disappears. Ordering, filters, stable-ID deduplication, guild/request-generation guards and permissions remain unchanged.
+- Current production main baseline before Part 775: 8751bf618d18ec937d263c39165f7ca6c975ed72; production Bot/API/Dashboard were deployed to this commit, PostgreSQL unchanged. Part 775 remains unmerged and not production-deployed until CI, merge and runtime verification complete.
+- No schema/migration, data deletion, secrets/variables, service/volume, billing or infrastructure changes. No paid agent/model/VM/automation dispatch.
