@@ -1329,7 +1329,9 @@ async def test_dashboard_discord_role_creation_worker_rejects_duplicate_names(mo
             return Guild()
 
     class Database:
-        pass
+        @asynccontextmanager
+        async def session(self):
+            yield object()
 
     async def allowed(self, _subject, _permission):
         return SimpleNamespace(allowed=True)
@@ -1376,7 +1378,9 @@ async def test_dashboard_discord_role_creation_worker_rechecks_discord_manage_ro
             return Guild()
 
     class Database:
-        pass
+        @asynccontextmanager
+        async def session(self):
+            yield object()
 
     async def allowed(self, _subject, _permission):
         return SimpleNamespace(allowed=True)
