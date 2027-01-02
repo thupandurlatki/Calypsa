@@ -2157,3 +2157,19 @@ Use this checklist for every production release. CI success and production appro
 - [x] No panel row, Discord message, ticket or transcript is deleted.
 - [x] Runtime verifiers passed: Bot `7a2200ff-7bd0-4a78-90d1-8bd559c106da` (0 tracebacks/60s), API `b010f6c4-1d9b-4921-88ee-b7404ddc6110` (HTTP 200/database connected), Dashboard `7537c1fb-73bc-4457-8be1-e32f164540ce` (public server-management and Discord sign-in controls visible). Production 4/4 online, zero warnings/criticals/recent failures, no pending work.
 
+
+
+## Part 782 — Dashboard persistent ticket-panel publishing (release pending)
+- [x] Require `community.manage` before DB/Discord access and validate the selected text channel against the requested guild.
+- [x] Require existing ticket configuration and a live ticket category.
+- [x] Publish an inert placeholder once, persist its binding inactive, then add the persistent component and activate the DB row.
+- [x] Keep rows/messages retained and inactive on activation failure; never automatically retry an ambiguous Discord POST.
+- [x] Record metadata-only `ticket_panel_published` audit outcome without transcript/message content.
+- [x] Add Dashboard channel picker, single-attempt publish action, busy/error feedback and inventory refresh; preserve prefix/slash command behavior.
+- [x] Add API and UI regressions for permission ordering, channel validation, stage ordering, audit metadata and ambiguous POST no-retry behavior.
+- [x] Update Dashboard API and feature-map docs.
+- [ ] PR #388 CI and advisory review pass; resolve all actionable findings.
+- [ ] Merge PR #388 and deploy Bot/API/Dashboard; PostgreSQL remains unchanged.
+- [ ] Verify Bot runtime logs, API readiness/database connection and public Dashboard ticket-panel publishing controls.
+- [ ] Update README release marker, roadmap, shared memory and coordination with final production evidence.
+- [x] No panel/message/ticket/transcript/row/branch/service/resource deletion, no schema/data reset, no paid Railway Agent/model/VM/automation, billing or unrelated infrastructure change.
