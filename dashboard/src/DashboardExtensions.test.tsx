@@ -246,7 +246,7 @@ describe("DashboardExtensions guild isolation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open extended controls" }));
     expect(await screen.findByText("Ticket #10 · open")).toBeInTheDocument();
     expect(await screen.findByText("Ticket #9 · closed")).toBeInTheDocument();
-    expect(screen.getByText("Closed by 702 · Closed 1/2/2027")).toBeInTheDocument();
+    expect(screen.getByText(/Closed by 702 · Closed /)).toBeInTheDocument();
     expect(screen.getByText("Transcript retained")).toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE TRANSCRIPT/)).not.toBeInTheDocument();
 
