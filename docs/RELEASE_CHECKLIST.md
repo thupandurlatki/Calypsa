@@ -2133,11 +2133,14 @@ Use this checklist for every production release. CI success and production appro
 
 
 ## Part 780 — Dashboard ticket-panel pagination and status filters
-- [x] Add the read-only paginated API endpoint using the existing `community.manage` guard and ticket-panel page service.
-- [x] Validate query parsing, page/limit bounds and `all`/`active`/`inactive` filter values; serialize only the six panel metadata fields.
-- [x] Add API endpoint tests for metadata, pagination arguments, invalid query values and permission denial.
-- [x] Add Dashboard Previous/Next controls, status filter, stale-request guard and loading/error/empty handling.
-- [x] Add Dashboard tests for first-page loading, next/previous navigation, status-filter reset, empty results and malformed page payloads; wait for authoritative page metadata before enabling Next.
-- [ ] Pass PR CI and advisory reviews; resolve actionable findings.
-- [ ] Merge to `main`, confirm post-merge CI, deploy API/Dashboard/Bot and verify runtime health.
-- [ ] Update README release marker, roadmap, release checklist and shared agent handoff with final production evidence.
+- [x] Add the read-only paginated API endpoint using the shared Dashboard guild-access boundary and `community.manage` guard.
+- [x] Validate query parsing, limit/page bounds and `all`/`active`/`inactive` values; serialize only the six panel metadata fields.
+- [x] Add API tests for metadata, empty results, pagination arguments, invalid query values and permission denial.
+- [x] Add Dashboard Previous/Next controls, status filter, authoritative first-page metadata, stale-request guards and loading/error/empty/malformed-response handling.
+- [x] Add Dashboard tests for first-page loading, next/previous navigation, filter reset, genuine empty results and malformed page payloads.
+- [x] PR #382 merged as `0874130b4bad617bfc7953bed5ae221e4f1385af`; PR CI #53293285548 and post-merge CI #53293508473 passed 7/7 jobs. Python 3.11/3.12/3.13 each passed 1,655 tests (44 environment-gated skips); PostgreSQL restore integration, Dashboard build, security-quality and container builds passed.
+- [x] Deploy Bot/API/Dashboard; all three deployments SUCCESS and PostgreSQL unchanged. Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- [x] API readiness verifier returned HTTP 200/database connected; Bot runtime verifier returned 0 traceback matches over 60 seconds.
+- [ ] Dashboard public visual browser confirmation: the Railway browser verifier used the private internal address and returned UNDECIDABLE/connection refused. Dashboard build and deployment both succeeded; do not interpret the verifier result as a confirmed app failure.
+- [x] Update README Phase 16 release marker, roadmap, release checklist, shared memory and coordination with final production evidence.
+- [x] No schema/data changes, deletions, destructive operations, paid Railway Agent/VM/automation dispatch or billing/infrastructure changes. Issue #172 remains open because its acceptance requires a billable Railway Cloud Agent task.
