@@ -947,3 +947,11 @@ No data, backups, branches, services or database records deleted.
 - Worker fetches current actor/bot membership and live role list, rechecks RBAC/Discord Manage Roles, serializes same-guild role creation, rejects duplicate case-insensitive names and creates a role with Permissions.none(), no hoist and no mentionability. Metadata-only audit event is recorded.
 - Safety boundary: no role deletion, manual member assignment, role permission bitfields or role position controls in Dashboard. Prefix/slash commands, role panels, temporary grants and persistent-role workflows remain unchanged.
 - Status: implementation and regression coverage in progress; CI/review/production deployment pending. No schema/data reset, deletion, paid AI/VM/automation or billing/infrastructure change.
+
+
+### 2027-01-02 — Part 788 Dashboard Discord member-role assignment/revocation (issue #402)
+- Owner: ChatGPT implementation; branch feat/part-788-dashboard-member-role-management.
+- Scope: expose exactly one Discord member-role assignment or revocation from Extended Management; require roles.manage before API DB access and exact action-specific typed confirmation.
+- API queues one durable role_action job only. Bot worker re-fetches actor, target, bot and role inventory, rechecks RBAC/Discord permissions/hierarchy, serializes guild role operations and records metadata-only audit events. Idempotent no-ops do not issue Discord changes; ambiguous effects remain quarantined.
+- Existing safe role creation, temporary grants, self-service panels and prefix/slash flows remain unchanged. No deletion, bulk targeting, role permission/position mutation, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+- Status: implementation/tests/docs in progress; CI/review/production rollout pending.
