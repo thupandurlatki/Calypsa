@@ -120,6 +120,19 @@ describe("DashboardExtensions guild isolation", () => {
         }],
         invite_leaderboard: [{ inviter_id: "401", invite_count: 1 }],
       });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=active")) return jsonResponse({ items: "malformed", limit: "bad", page: "bad", status: "unknown", has_more: "yes" });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=1&status=all")) return jsonResponse({
+        items: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
+        limit: 25, page: 1, status: "all", has_more: true,
+      });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=2&status=all")) return jsonResponse({
+        items: [{ id: 36, channel_id: "502", message_id: "602", created_by: "702", is_active: true, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 2, status: "all", has_more: false,
+      });
+      if (url.includes("/community/ticket-panels?")) return jsonResponse({
+        items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 1, status: "inactive", has_more: false,
+      });
       if (url.endsWith("/moderation/stats")) return jsonResponse({ rows: [] });
       if (url.endsWith("/dashboard-extensions/jobs")) return jsonResponse({ jobs: [] });
       if (url.endsWith("/roles/lifecycle")) return jsonResponse(roleLifecycle(null));
