@@ -1038,9 +1038,9 @@ export default function DashboardExtensions({ guildId }: Props) {
                       </select>
                     </label>
                     <span>Page {ticketPanelPage}</span>
-                    <button type="button" className="secondary-button" disabled={ticketPanelLoading || ticketPanelPage <= 1}
+                    <button type="button" className="secondary-button" aria-label="Previous ticket panel page" disabled={ticketPanelLoading || ticketPanelPage <= 1}
                       onClick={() => void loadTicketPanelPage(ticketPanelPage - 1, ticketPanelStatus)}>Previous</button>
-                    <button type="button" className="secondary-button" disabled={ticketPanelLoading || !ticketPanelHasMore}
+                    <button type="button" className="secondary-button" aria-label="Next ticket panel page" disabled={ticketPanelLoading || !ticketPanelHasMore}
                       onClick={() => void loadTicketPanelPage(ticketPanelPage + 1, ticketPanelStatus)}>Next</button>
                   </div>
                   {ticketPanelLoading && <small>Loading ticket panels…</small>}
