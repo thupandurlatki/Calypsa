@@ -519,7 +519,13 @@ export default function DashboardExtensions({ guildId }: Props) {
         activeGuildIdRef.current !== requestedGuildId
         || ticketPanelRequestVersionRef.current !== requestVersion
       ) return;
-      const rows = Array.isArray(data.items) ? data.items : [];
+      if (!Array.isArray(data.items)) {
+        setTicketPanelRows([]);
+        setTicketPanelHasMore(false);
+        setTicketPanelError("Ticket panel response was invalid. Refresh and try again.");
+        return;
+      }
+      const rows = data.items;
       if (page > 1 && rows.length === 0) {
         setTicketPanelHasMore(false);
         setTicketPanelError("No more ticket panels on this page.");
