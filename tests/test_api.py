@@ -1109,6 +1109,11 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
             "can_view_audit": False,
             "can_manage_automod": False,
             "can_manage_rbac": False,
+            "can_moderate_warn": False,
+            "can_moderate_timeout": False,
+            "can_moderate_kick": False,
+            "can_moderate_ban": False,
+            "can_moderate_softban": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
