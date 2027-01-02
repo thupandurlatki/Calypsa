@@ -2263,8 +2263,15 @@ Use this checklist for every production release. CI success and production appro
 - [x] Replace manual role ID entry with searchable native select showing role name/color/position; submit only selected ID to existing queue.
 - [x] Isolate catalog empty/loading/error states from unrelated operations.
 - [x] Frontend tests cover role catalog retrieval, name filtering, selected ID payload and catalog failure.
-- [ ] Add/confirm stale-guild response test; full CI and advisory review pass.
-- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
-- [ ] Bot/API/Dashboard Railway verifiers pass; all services online.
-- [ ] Update README, issue state and agent handoff.
+- [x] Add/confirm stale-guild response test; full CI and advisory review pass.
+- [x] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
+- [x] Bot/API/Dashboard Railway verifiers pass; all services online.
+- [x] Update README, issue state and agent handoff.
 - [x] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.
+- [x] Add/confirm stale-guild response regression and empty/error/search/loading coverage.
+- [x] PR #406 CI #53319501599 and post-merge CI #53319741303 passed 7/7; Python 3.11/3.12/3.13, PostgreSQL restore integration, Dashboard build, security-quality and container builds all passed.
+- [x] Gemini advisory review found no actionable findings.
+- [x] Bot verifier: 0 traceback/unhandled-exception matches over 60 seconds. API private /health/ready: HTTP 200, database connected (704 ms). Dashboard public browser verifier: SERVER MANAGEMENT and Continue with Discord visible.
+- [x] All four Railway services online, zero warnings/failures/pending work; PostgreSQL unchanged.
+- [x] Merge PR #406, close issue #405, update README, roadmap and agent handoff.
+- [x] No role deletion, permission/position mutation, bulk assignment, schema/data reset, paid AI/VM/automation, billing or unrelated infrastructure change.
