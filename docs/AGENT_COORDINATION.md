@@ -835,7 +835,7 @@ No data, backups, branches, services or database records deleted.
 
 
 ## Part 777 — moderation clear-filter cursor validation (2027-01-02)
-- PR #374 / branch `fix/part-777-moderation-clear-cursor` closes the missed cursor ingress in `clearModerationFilters()`: normalize `next_cursor` with shared `normalizeHistoryCursor()`, and normalize malformed/non-array case lists to `[]`.
+- PR #374 / branch `fix/part-777-moderation-clear-cursor` closes the missed cursor ingress in `clearModerationFilters()`: normalize `next_cursor` with shared `normalizeHistoryCursor()`, and normalize malformed/non-array case lists to `[]`. Also guards audit event collections from workspace, filter and clear-filter responses.
 - Added tests for negative, fractional, unsafe-integer and string cursor values, and malformed case collection. Initial test run exposed a workspace-load timing assumption; updated tests now wait for the moderation empty-state before clicking Clear filters. Await final CI.
 - README Phase 16 marker remains Part 776 until PR/post-merge CI and Railway deployment/runtime checks pass.
 - No schema/data/deletion/secrets/billing/infrastructure changes; no paid agent dispatch.
