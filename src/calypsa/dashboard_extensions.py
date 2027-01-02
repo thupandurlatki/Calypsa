@@ -1125,7 +1125,7 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                     guild_id, channel_id, message_id, actor_id,
                 )
                 panel_id = int(panel.id)
-        except (ValueError, SQLAlchemyError):
+        except Exception:
             log.exception("Could not persist Dashboard ticket-panel placeholder in guild %s.", guild_id)
             raise HTTPException(
                 status_code=503,
