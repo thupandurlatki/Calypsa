@@ -1166,6 +1166,10 @@ def test_community_serializer_includes_ticket_panel_metadata_without_ticket_cont
     }
     assert "transcript" not in str(payload["ticket_panels"]).lower()
     assert "content" not in payload["ticket_panels"][0]
+    assert payload["ticket_settings"] == {
+        "category_id": None, "staff_role_id": None, "transcript_channel_id": None,
+        "updated_by": None, "updated_at": None,
+    }
 
 
 
