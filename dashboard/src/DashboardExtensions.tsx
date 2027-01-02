@@ -1058,7 +1058,7 @@ export default function DashboardExtensions({ guildId }: Props) {
                     )}
                   </li>
                 ))}
-                {ticketPanelRows.length === 0 && (
+                {ticketPanelRows.length === 0 && !ticketPanelLoading && !ticketPanelError && (
                   <li key="ticket-panels-empty"><span>No persistent ticket panels match this filter.</span></li>
                 )}
                 {community.reports.slice(0, 8).map(item => (
