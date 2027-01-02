@@ -854,3 +854,13 @@ No data, backups, branches, services or database records deleted.
 - Replaced that stale pre-release sentence with the completed PR/CI/production status. No application code, command, Dashboard/API contract, schema/data, secrets, billing or Railway configuration changed.
 - Current production remains on `main` commit `2d3662577b1a216b7038195af9c4f1c1bdfe7127`; Bot `ef8c8a7a-8de8-4a24-b243-7591631f0f17`, API `1cdde957-9db1-4dee-a8ee-6eeea868079a`, Dashboard `009c729f-9b9b-4f07-8744-be89d938ea1d` all report SUCCESS. Latest Part 777 verifiers are VERIFIED: Bot `97615820-fdfa-4a93-8c1d-edbbaf532621` (zero traceback matches/60s), API `27dda043-12c8-40d5-a0e8-7f66aee44a74` (private readiness HTTP 200/database connected, 710 ms), Dashboard `4b6a7862-ee3e-497b-9bc5-40f4109eaafe` (Discord sign-in entry point visible).
 - PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` remains unchanged. No deletions or paid agent/model/VM/automation dispatch.
+
+
+### 2027-01-02 — Part 778 production and legacy-branch audit
+- Owner: ChatGPT implementation
+- Status: Production audit completed; historical branch inventory reconciled; no new application feature or infrastructure mutation was needed.
+- GitHub: `main` remains the active source. No open PRs were present; issue #172 is the sole open project issue. Audited seven preserved feature branches; all are materially diverged/behind and their relevant feature areas are already represented on current `main`. Branches were retained; none were merged, force-pushed or deleted.
+- Railway production commit: `0baa5f22c2ae63b9f1a54d2f62e201fa4b92001b`. Bot `b40f25ed-af52-4a64-9526-7ac975966302`, API `eaf9612d-1c5d-4c0b-857a-b695c6c6fccb`, Dashboard `f5565eb5-f1a5-492d-ab1a-086b91b5a79a`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8); 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
+- Runtime proof: Bot verifier `005f1266-a27a-4bb3-9fb5-68709b3c72ea` VERIFIED (0 tracebacks/60s); API verifier `f4dc1627-d2a7-48e7-8a35-f8ba62c13a7a` VERIFIED (HTTP 200, database connected, 746 ms); Dashboard verifier `e1a718e3-122f-43a0-a8e0-e69c81da6e1c` VERIFIED (Calypsa Dashboard title and Discord sign-in entry point visible).
+- Issue #172 remains open because Railway Agent dispatch is billable and blocked by HTTP 402 usage limit. No paid agent/model/VM/automation, CLI/API workaround or billing change.
+- Compatibility: no application, command/prefix/slash/help, RBAC, audit, API/Dashboard contract, schema/data or lifecycle changes. PostgreSQL and all existing Railway resources remain unchanged. No deletion/destructive operation.
