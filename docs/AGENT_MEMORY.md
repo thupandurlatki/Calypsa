@@ -868,23 +868,29 @@ This file is a shared project memory, not a copy of any user's private ChatGPT M
 - Production Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS on the merged commit; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Runtime verifiers: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 traceback matches/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (`/health/ready` HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (server-management page and Discord sign-in visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures, no pending work.
 - No ticket/transcript/message/panel/row/branch/service/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or unrelated infrastructure change.
 
-## Part 784 in progress — Dashboard ticket settings hydration (2027-01-02)
+## Part 784 complete — Dashboard ticket settings hydration (2027-01-02)
 - Issue #393; branch `fix/part-784-dashboard-ticket-settings-hydration`.
 - Found a data-preservation bug: Extended Management rendered ticket category/staff-role/transcript-channel inputs as blank on load because the existing `/community` response omitted `GuildTicketSettings`. Saving any one field could overwrite the other stored values with null.
 - The `/community` serializer now includes `ticket_settings` metadata (`category_id`, `staff_role_id`, `transcript_channel_id`, `updated_by`, `updated_at`) through the existing guild-scoped `community.manage` route; the Dashboard hydrates all three inputs from the selected guild response.
 - API tests cover configured metadata; serializer tests cover explicit nulls; Dashboard tests cover hydration and saving one field while retaining the others. No schema/migration, ticket lifecycle or prefix/slash behavior changes.
-- PR/CI/review/deploy pending. No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or infrastructure change.
+- PR #394 merged; PR CI #53302469738 and Gemini review #53302469752 passed, post-merge CI #53302769591 passed 7/7, and production source `30c3ff57a00f5963696f017cce1b2b4534b16fcc` deployed. No schema/data changes or deletions.
 
-## Part 785 in progress — Dashboard ticket operations summary (2027-01-02)
+## Part 785 complete — Dashboard ticket operations summary (2027-01-02)
 - Issue #395; branch `feat/part-785-dashboard-ticket-operations-summary`.
 - Reuses `CommunityWorkflowService.ticket_operations_summary`, which returns open/closed/other ticket counts and active/inactive panel counts from one aggregate SQL statement without loading ticket rows or transcript content.
 - Adds the summary to the existing `community.manage`-protected `/community` response and renders the five counts in Extended Management, separate from paginated ticket details. Existing bot `;ticket stats` and `/ticket stats` commands remain unchanged.
-- API/UI regression coverage and Dashboard API/feature-map documentation added. PR/CI/review/production rollout pending.
+- API/UI regression coverage and Dashboard API/feature-map documentation added. PR #396 merged; PR CI #53303305953 and Gemini review #53303305983 passed, post-merge CI #53306509859 passed 7/7, and Bot/API/Dashboard production rollout completed with runtime verifiers.
 - No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent/model/VM/automation dispatch, billing or infrastructure change.
 
 
-## Part 786 in progress — Confirmed single-member Dashboard moderation (2027-01-02)
+## Part 786 complete — Confirmed single-member Dashboard moderation (2027-01-02)
 - Issue #397; branch `feat/part-786-dashboard-live-moderation`.
 - API endpoint `POST /api/v1/guilds/{guild_id}/moderation/actions` requires the action-specific permission before DB access, validates a single ASCII snowflake, bounded reason, exact `EXECUTE MODERATION` phrase and timeout-only duration, and enqueues one `moderation_action` job with max_attempts=1. It never calls Discord.
 - Dashboard guild overview returns five action-specific capability flags; Extended Management adds a single-member confirmed form. Worker-side execution still rechecks membership, RBAC, Discord permissions, hierarchy and exemptions via existing `ModerationService`.
-- API/UI tests and docs added; CI/review/deployment pending. No bulk actions, schema migration, data reset, deletions, paid agent/model/VM/automation, billing or infrastructure changes.
+- PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR CI and post-merge CI #53308402844 passed 7/7, Gemini final-head review had no actionable findings, and Bot/API/Dashboard production verifiers all passed. No bulk actions, schema migration, data reset, deletions, paid agent/model/VM/automation, billing or infrastructure changes.
+
+
+## Production closeout — Parts 784–786 (2027-01-02)
+- Current production source: `01314d68c936968286518419cccf7a4f0ac0c142`. PRs #394, #396 and #398 merged; Part 786 post-merge CI #53308402844 passed 7/7 jobs.
+- Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` are SUCCESS; PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7` (0 traceback matches/60s), API `11a0a603-a003-40f8-a250-f3b7312b1a1b` (ready, DB connected, HTTP 200), Dashboard `31076280-a987-49f6-a014-7079613bdc6b` (public sign-in entry visible), all VERIFIED.
+- Production environment 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work. No schema/data/resource deletion or paid agent/model/VM/automation/billing/infrastructure changes.

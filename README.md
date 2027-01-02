@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 783 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 786 implemented.**
 
-Parts 767–783 are merged, CI-verified and deployed to Railway production. The current production application source is `51a640491d45488aa4f49fb6a6014177cfbc8bdd`; Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42` and Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` are successful and runtime-verified. Part 772's moderation-case pagination deduplication, Part 775's moderation cursor-progress guard, Part 776's shared audit/moderation cursor validation, Part 777's history cursor/payload hardening, Parts 779–782's Dashboard ticket-panel inventory, pagination, deactivation and publishing, and Part 783's paginated ticket inventory/history are included. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. The Phase 16 release marker and production checklist are complete through Part 783.
+Parts 767–786 are merged, CI-verified and deployed to Railway production. The current production application source is `01314d68c936968286518419cccf7a4f0ac0c142`; Bot deployment `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4` and Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` are successful and runtime-verified. Parts 784–785 fix Dashboard ticket-settings hydration and expose aggregate ticket/panel operations counts; Part 783 adds paginated ticket inventory/history; Part 786 adds a confirmed, action-specific, single-member moderation queue through the existing durable bot worker. Bot, API and Dashboard verifiers passed (0 traceback matches over 60s; API readiness HTTP 200/database connected; Dashboard public sign-in entry point visible). Post-merge CI run `53308402844` passed all 7 jobs. PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8` is unchanged. No schema migration, data reset or resource deletion was performed.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2877,22 +2877,22 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Railway production Bot `5543c424-f06d-49cc-9820-43a1140a4cbd`, API `29a452be-1031-4912-a31e-2e91221a2c42`, Dashboard `e812c8c3-c7b5-4e14-8356-8428eadd16bb` deployed SUCCESS on the merged commit; PostgreSQL unchanged. Runtime verifiers passed: Bot `16f7d22e-b81b-4b71-86d3-b3bc58356d4a` (0 traceback matches/60s), API `ac8b8950-c193-4705-8fc2-8f7c2bb53f21` (`/health/ready` HTTP 200/database connected, 1,000 ms), Dashboard `ee3afa60-04aa-4505-9053-0c9976655f6a` (SERVER MANAGEMENT and Continue with Discord visible). Production 4/4 online, one replica each, zero warnings/criticals/recent failures and no pending work.
 - No ticket/transcript/message/panel/row/branch/service/resource deletion, schema migration or data reset; no paid Railway Agent/model/VM/automation dispatch, billing or unrelated infrastructure change.
 
-### Part 784 — Dashboard ticket settings hydration (implementation in progress)
+### Part 784 — Dashboard ticket settings hydration (complete; deployed to Railway production)
 
 - Fixes a data-preservation gap in Extended Management: the ticket category, staff role and transcript destination fields were initialized blank instead of loading the selected guild's persisted configuration. Saving the form could therefore unintentionally clear values the operator had not seen.
 - The existing guild-scoped `/community` response now includes metadata-only `ticket_settings`; the Dashboard hydrates the fields on initial load, refresh and server switch. No transcript content or new schema is involved.
-- Issue #393; branch `fix/part-784-dashboard-ticket-settings-hydration`. CI/review/merge/production rollout are pending.
+- Issue #393; PR #394 merged. PR CI and Gemini review passed; post-merge production source `30c3ff57a00f5963696f017cce1b2b4534b16fcc` passed runtime rollout. The ticket settings hydration regression is fixed without schema or transcript changes.
 
-### Part 785 — Dashboard ticket operations summary (implementation in progress)
+### Part 785 — Dashboard ticket operations summary (complete; deployed to Railway production)
 
 - Exposes the existing one-query aggregate ticket/panel statistics through the authenticated, guild-scoped `community.manage` response and displays open/closed/other ticket plus active/inactive panel counts in Extended Management.
 - Uses only five aggregate counts; it does not load ticket rows or transcript content. Existing `;ticket stats` and `/ticket stats` remain supported.
-- Issue #395; branch `feat/part-785-dashboard-ticket-operations-summary`. CI/review/merge/production rollout are pending.
+- Issue #395; PR #396 merged. PR CI and Gemini review passed; post-merge production source `5fbe7a4e7ac5fbbe6fa88247bd6391c0ae7e6954` passed Bot/API/Dashboard runtime verification. The summary remains aggregate-only and does not load transcript contents.
 
 
-### Part 786 — Confirmed single-member Dashboard moderation (implementation in progress)
+### Part 786 — Confirmed single-member Dashboard moderation (complete; deployed to Railway production)
 
 - Adds a guild-scoped API to queue one warn, timeout, kick, ban or softban as an existing durable `moderation_action` job; action-specific RBAC is required before DB access.
 - Dashboard offers member ID, action, reason, timeout duration and exact `EXECUTE MODERATION` confirmation. It queues the job only; no Discord request is made from the API.
 - The bot worker revalidates operator/target membership, Calypsa RBAC, Discord permissions, role hierarchy and moderation exemptions at execution; existing audit/case and ambiguous-outcome protections remain in force.
-- Prefix/slash moderation commands remain unchanged. CI, review, merge and production deployment pending.
+- Prefix/slash moderation commands remain unchanged. PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR and post-merge CI passed 7/7, Gemini review found no actionable findings, and Bot/API/Dashboard deployments all passed Railway runtime verifiers.

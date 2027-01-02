@@ -7368,38 +7368,44 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - [x] README release marker, release checklist, shared memory and coordination updated with final production evidence.
 - [x] No ticket/transcript/message/panel/row/branch/service/resource deletion, schema migration or data reset; no paid agent/model/VM/automation dispatch, billing or unrelated infrastructure change.
 
-### Part 784 — Dashboard ticket settings hydration (implementation submitted; CI/release pending)
+### Part 784 — Dashboard ticket settings hydration (complete; merged, CI-verified and deployed)
 - [x] Include the selected guild's existing ticket category, staff role, transcript destination and safe update metadata in the existing `community.manage`-protected `/community` response.
 - [x] Return only string IDs/nulls and update metadata; do not expose ticket or transcript content. No new endpoint or schema migration.
 - [x] Hydrate the Dashboard ticket-settings form from the selected guild response during load/refresh/server switch, so saving an edit preserves the other persisted fields.
 - [x] Add API permission/guild-scope/metadata and Dashboard hydration/save-preservation regressions.
 - [x] Update Dashboard API and feature-map documentation.
-- [ ] Complete PR CI and advisory review; resolve actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
-- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
-- [ ] No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
+- [x] Complete PR CI and advisory review; resolve actionable findings.
+- [x] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [x] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [x] No ticket/settings/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
 
-### Part 785 — Dashboard ticket operations summary (implementation submitted; CI/release pending)
+### Part 785 — Dashboard ticket operations summary (complete; merged, CI-verified and deployed)
 - [x] Expose the existing `CommunityWorkflowService.ticket_operations_summary` aggregate in the guild-scoped `community.manage` response.
 - [x] Return only five aggregate counts: open/closed/other tickets and active/inactive panels. The existing service uses one aggregate SQL statement and never loads ticket rows or transcript content.
 - [x] Render labelled aggregate counts separately from the paginated ticket inventory in Extended Management.
 - [x] Add API and Dashboard regression coverage; preserve existing bot `;ticket stats` and `/ticket stats` behavior.
 - [x] Update Dashboard API and feature-map documentation.
-- [ ] Complete PR CI and advisory review; resolve actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
-- [ ] Update README release marker, release checklist, shared memory and coordination with final production evidence.
-- [ ] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
+- [x] Complete PR CI and advisory review; resolve actionable findings.
+- [x] Merge and deploy Bot/API/Dashboard; verify runtime health; PostgreSQL unchanged.
+- [x] Update README release marker, release checklist, shared memory and coordination with final production evidence.
+- [x] No ticket/transcript/message/panel/row/branch/resource deletion, schema/data reset, paid agent or billing/infrastructure change.
 
 
-### Part 786 — Confirmed single-member Dashboard moderation (implementation submitted; CI/release pending)
+### Part 786 — Confirmed single-member Dashboard moderation (complete; merged, CI-verified and deployed)
 - [x] Add strict guild-scoped queue API for one warn/timeout/kick/ban/softban durable job.
 - [x] Require action-specific Calypsa RBAC before DB access, exact typed confirmation, valid target snowflake, bounded reason and timeout-only duration.
 - [x] Persist authenticated actor/target/action/reason/duration in existing `moderation_action` job with one attempt; API never calls Discord.
 - [x] Expose action-specific capability flags in guild overview and add Dashboard form with guild-scoped stale-response handling.
 - [x] Preserve worker-side membership, hierarchy, Discord permission, exemption and RBAC revalidation through existing `ModerationService`.
 - [x] Add API/UI regression coverage and update Dashboard API/feature map.
-- [ ] Add/confirm worker regression coverage for live execution and ambiguous-outcome behavior.
-- [ ] Complete CI and advisory review; resolve actionable findings.
-- [ ] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
-- [ ] Close out Parts 784–786 README/release checklist/shared memory/coordination with verified production evidence.
-- [ ] No mass targeting, schema/data reset, deletion, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+- [x] Add/confirm worker regression coverage for live execution and ambiguous-outcome behavior.
+- [x] Complete CI and advisory review; resolve actionable findings.
+- [x] Merge, deploy Bot/API/Dashboard and verify runtime; PostgreSQL unchanged.
+- [x] Close out Parts 784–786 README/release checklist/shared memory/coordination with verified production evidence.
+- [x] No mass targeting, schema/data reset, deletion, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+
+
+### Part 786 production evidence (2027-01-02)
+- PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR CI and post-merge CI run #53308402844 passed all 7 jobs; Gemini final-head review had no actionable findings.
+- Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` SUCCESS; PostgreSQL unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, API `11a0a603-a003-40f8-a250-f3b7312b1a1b`, Dashboard `31076280-a987-49f6-a014-7079613bdc6b` all VERIFIED.
+- Environment: 4/4 online, zero warnings/criticals/recent failures, no pending work. No schema/data/resource deletion or paid agent/billing/infrastructure changes.
