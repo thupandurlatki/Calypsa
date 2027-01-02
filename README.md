@@ -2897,9 +2897,17 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - The bot worker revalidates operator/target membership, Calypsa RBAC, Discord permissions, role hierarchy and moderation exemptions at execution; existing audit/case and ambiguous-outcome protections remain in force.
 - Prefix/slash moderation commands remain unchanged. PR #398 merged as `01314d68c936968286518419cccf7a4f0ac0c142`; PR and post-merge CI passed 7/7, Gemini review found no actionable findings, and Bot/API/Dashboard deployments all passed Railway runtime verifiers.
 
-### Part 787 — Safe Discord role creation from Extended Management (implementation in progress)
+### Part 787 — Safe Discord role creation from Extended Management (merged and deployed)
 
 - Adds a roles.manage-protected API to queue a single durable role_action job; the API never calls Discord.
 - Dashboard accepts only a role name, optional #RRGGBB colour and exact CREATE DISCORD ROLE confirmation. The worker re-fetches the operator/bot/current role list, rechecks RBAC and Discord Manage Roles, rejects duplicate names and creates a role with no permissions, no hoist and mentionability disabled.
-- Records a metadata-only discord_role_created audit event. No role deletion, manual member assignment, elevated permission bitfields or role positioning is exposed; existing prefix/slash and role-panel workflows remain unchanged.
-- CI, advisory review, merge and Railway production verification pending. No schema migration, data reset, deletion or paid agent/billing/infrastructure change.
+- Records a metadata-only discord_role_created audit event. No role deletion, elevated permission bitfields or role positioning is exposed; existing prefix/slash and role-panel workflows remain unchanged.
+- PR #401 merged as 08eec335; CI passed all 7 jobs and Gemini review found no actionable findings. Bot verifier passed with 0 traceback matches over 60 seconds; API private /health/ready returned HTTP 200 with database connected. Dashboard private-browser verifier was UNDECIDABLE because the internal host refused the connection; the service is Online, but user-visible browser verification remains pending. No schema migration, data reset, deletion or paid agent/billing/infrastructure change.
+
+
+### Part 788 — Dashboard single-member Discord role assignment and revocation (implementation in progress)
+
+- Adds a roles.manage-protected endpoint that queues exactly one assignment or revocation as an existing durable role_action job; the API never calls Discord.
+- Dashboard accepts one target member ID, one role ID, one action, a bounded reason and exact ASSIGN DISCORD ROLE / REVOKE DISCORD ROLE confirmation.
+- The worker re-fetches operator, target, bot and current roles; rechecks Calypsa RBAC, Discord Manage Roles and both role hierarchies; serializes guild role actions; and writes metadata-only audit events. Existing state is treated idempotently; uncertain Discord outcomes are never replayed.
+- No role deletion, permission/position mutation, bulk targeting, schema/data reset, deletion or paid agent/billing/infrastructure change. Issue #402; branch feat/part-788-dashboard-member-role-management. CI/review/merge/production verification pending.
