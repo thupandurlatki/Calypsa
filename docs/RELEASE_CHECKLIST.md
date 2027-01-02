@@ -2093,6 +2093,6 @@ Use this checklist for every production release. CI success and production appro
 
 
 ## Part 772 — README release marker reconciliation
-- [x] README Phase 16 implementation marker aligned through Part 771; production release state remains explicitly pending for Parts 767–771.
+- [x] README documents merged/CI-verified Parts 767–771 while intentionally keeping the Phase 16 release marker at Part 766 until their production checklist items are complete.
 - [x] Corrected Part 770 follow-up PR/merge attribution and recorded successful CI for PR #359 and Part 771 PR #360.
 - [ ] Deploy Parts 767–771 and complete Bot/API/Dashboard runtime verification when Railway resumes free/trial deployments; no plan/billing changes.
