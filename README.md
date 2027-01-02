@@ -4,9 +4,9 @@ A modular, multi-guild Discord management bot built in reviewable phases.
 
 ## Current status
 
-**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 766 implemented.**
+**Phases 1–13 implemented; Phase 14 Operational Observability Parts 1–14, Phase 15 Production Readiness through Part 463, and Phase 16 Release Verification through Part 773 implemented.**
 
-Parts 767–771 are merged and CI-verified, but their Railway production rollout and runtime verification remain pending because Railway has temporarily paused deployments on free/trial plans. The Phase 16 marker intentionally remains at Part 766 until the release checklist for later parts is fully complete. Production currently runs the Part 766 application commit; do not treat a GitHub merge or green CI as a production release.
+Parts 767–771 are merged, CI-verified and now deployed to Railway production on `dd98cb6f1810e0dc0112ebbef4156912662b3322`. Bot, API and Dashboard runtime verifiers all passed; PostgreSQL was left unchanged. The Phase 16 release marker now advances through Part 773 because the production checklist for Parts 767–773 is complete.
 
 - Python package layout, environment validation, Discord client and graceful shutdown
 - Async SQLAlchemy 2.x engine/session factory and PostgreSQL/asyncpg support
@@ -2778,3 +2778,13 @@ PR #323 merged as `22387600976696398463bb71102764e3fcf97724` (implementation com
 - Distinguish source status from production status: Parts 767–771 remain pending Railway rollout and Bot/API/Dashboard runtime verification because free/trial deployments are temporarily paused.
 - Correct the Part 770 follow-up merge attribution and record the successful Part 770/771 CI runs.
 - No application code, database, data, infrastructure, billing or service configuration changed.
+
+
+### Part 773 — Production rollout and runtime verification
+
+- Deployed Parts 767–771 to Railway production from `main` commit `dd98cb6f1810e0dc0112ebbef4156912662b3322`.
+- Bot verifier passed: zero uncaught Python traceback matches over 60 seconds.
+- API verifier passed: private `/health/ready` returned HTTP 200 with `database=connected` in 734 ms.
+- Dashboard browser verifier passed: page title `Calypsa Dashboard`, `Connect your Discord account`, and `Continue with Discord` were visible.
+- Final Railway status: Bot, API, Dashboard and PostgreSQL all online with one running replica each; zero warnings, critical issues or recent failures; no pending work. PostgreSQL deployment/volume and application data were not changed.
+- Part 772 README/release-marker correction is complete; the Phase 16 marker reflects the latest fully completed release-checklist part.
