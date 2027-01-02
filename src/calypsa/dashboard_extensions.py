@@ -1186,6 +1186,11 @@ def register_dashboard_extension_routes(app: FastAPI, dashboard_access: Dashboar
                 )
             except Exception:
                 log.exception("Could not remove components from unactivated ticket panel %s.", panel_id)
+            try:
+                async with db.session() as session:
+                    await CommunityWorkflowService(session).deactivate_ticket_panel(panel_id, guild_id)
+            except Exception:
+                log.exception("Could not enforce inactive state for unactivated ticket panel %s.", panel_id)
             raise HTTPException(
                 status_code=503,
                 detail=f"Ticket panel #{panel_id} was saved but could not be activated. Its record and message were retained.",
