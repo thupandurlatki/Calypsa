@@ -390,3 +390,8 @@ channel and message IDs.
 ## Audit notification reliability settings
 
 The authenticated GET /api/v1/guilds/{guild_id}/audit/operations response includes the current per-guild reliability-alert enabled flag and cooldown. Operators with logs.manage can update these through PUT /api/v1/guilds/{guild_id}/audit/settings using reliability_alerts_enabled (strict boolean) and reliability_cooldown_seconds (strict integer, 60–86,400 seconds). If the cooldown is omitted, the service default is 900 seconds. Zero, booleans, strings and values outside the range are rejected. Extended Management saves alert tuning separately from audit destination and retention so unrelated edits do not reset the alert reservation fingerprint/cooldown state.
+
+
+## Community ticket-panel inventory
+
+`GET /api/v1/guilds/{guild_id}/community` includes `ticket_panels`, a newest-first list capped at 25 rows and scoped to the requested guild. It requires the existing authenticated Dashboard access check and `community.manage` permission. Each row contains only `id`, `channel_id`, `message_id`, `created_by`, `is_active` and `created_at`. The Dashboard may use the channel/message IDs to construct a Discord message link. This read-only inventory does not expose ticket transcript fields and does not publish, deactivate or otherwise mutate panels; those lifecycle actions remain bot-command workflows.
