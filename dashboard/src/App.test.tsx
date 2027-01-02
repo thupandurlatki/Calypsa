@@ -1589,7 +1589,7 @@ it("stops moderation pagination when the API cursor does not advance", async () 
   vi.stubGlobal("fetch", fetchMock);
   render(<App />);
   fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
-  fireEvent.click(screen.getByRole("button", { name: "Load / refresh cases" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Load / refresh cases" }));
   expect(await screen.findByText(/#12 · BAN · completed/i)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Load more cases" }));
   expect(await screen.findByText(/#11 · BAN · completed/i)).toBeInTheDocument();
