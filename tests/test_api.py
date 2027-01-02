@@ -1114,6 +1114,7 @@ async def test_dashboard_guild_overview_revalidates_manage_access_and_returns_sa
             "can_moderate_kick": False,
             "can_moderate_ban": False,
             "can_moderate_softban": False,
+            "can_manage_discord_roles": False,
         }
         assert denied.status_code == 404
         assert denied.json()["detail"] == "Server not found."
