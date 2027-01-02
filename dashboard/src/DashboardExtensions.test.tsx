@@ -51,6 +51,10 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/roles/channels")) return jsonResponse({ channels: [] });
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({ settings: null, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [], invites: [], invite_leaderboard: [] });
+      if (url.endsWith("/community/ticket-panels?limit=25&page=2&status=all")) return jsonResponse({
+        items: [{ id: 36, channel_id: "502", message_id: "602", created_by: "702", is_active: true, created_at: "2027-01-01T10:00:00Z" }],
+        limit: 25, page: 2, status: "all", has_more: false,
+      });
       if (url.includes("/community/ticket-panels?")) return jsonResponse({
         items: [{ id: 12, channel_id: "501", message_id: "601", created_by: "701", is_active: false, created_at: "2027-01-01T10:00:00Z" }],
         limit: 25, page: 1, status: "inactive", has_more: false,
@@ -97,7 +101,7 @@ describe("DashboardExtensions guild isolation", () => {
       if (url.endsWith("/channels/catalog")) return jsonResponse({ channels: [] });
       if (url.endsWith("/community")) return jsonResponse({
         settings: communitySettings, suggestions: [], reports: [], polls: [], giveaways: [], tickets: [], afk: [],
-        ticket_panels: [{ id: 11, channel_id: "500", message_id: "600", created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" }],
+        ticket_panels: Array.from({ length: 25 }, (_, index) => ({ id: 11 + index, channel_id: "500", message_id: String(600 + index), created_by: "700", is_active: true, created_at: "2027-01-02T10:00:00Z" })),
         invites: [{
           member_id: "400", inviter_id: "401", invite_code: "InviteCode1",
           source: "invite", joined_at: "2026-12-26T12:00:00Z",
@@ -127,9 +131,13 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Member 400")).toBeInTheDocument();
     expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open panel message" })).toHaveAttribute(
+    expect(screen.getAllByRole("link", { name: "Open panel message" })[0]).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(await screen.findByText("Ticket panel #36 · Active")).toBeInTheDocument();
+    expect(screen.getByText("Page 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "inactive" } });
     expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) =>
