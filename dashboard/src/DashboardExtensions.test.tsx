@@ -149,6 +149,9 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Member 400")).toBeInTheDocument();
     expect(await screen.findByText("Persistent ticket panels")).toBeInTheDocument();
     expect(await screen.findByText("Ticket panel #11 · Active")).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) =>
+      String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=all")
+    )).toBe(true));
     expect(screen.getAllByRole("link", { name: "Open panel message" })[0]).toHaveAttribute(
       "href", "https://discord.com/channels/100/500/600",
     );
@@ -163,6 +166,7 @@ describe("DashboardExtensions guild isolation", () => {
     expect(await screen.findByText("Ticket panel #12 · Inactive")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Ticket panel status filter"), { target: { value: "active" } });
     expect(await screen.findByText("No persistent ticket panels match this filter.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next ticket panel page" })).toBeDisabled();
     expect(screen.getByText("Page 1")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input).endsWith("/community/ticket-panels?limit=25&page=1&status=inactive")
