@@ -703,6 +703,33 @@ async def test_dashboard_community_ticket_panel_inventory_is_guild_scoped_and_bo
     assert "transcript" not in sql.lower()
 
 
+@pytest.mark.parametrize("permissions", [{"community.manage": False}, {}])
+def test_dashboard_community_ticket_panel_inventory_requires_community_manage(permissions):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from calypsa.dashboard_extensions import register_dashboard_extension_routes
+
+    class Database:
+        @asynccontextmanager
+        async def session(self):
+            raise AssertionError("unauthorized community access must not query the database")
+            yield None
+
+    async def access(_request, _guild_id, requested):
+        assert requested == ("community.manage",)
+        return Database(), 42, {}, permissions
+
+    app = FastAPI()
+    register_dashboard_extension_routes(app, access)
+    with TestClient(app) as client:
+        response = client.get("/api/v1/guilds/100/community")
+    assert response.status_code == 403
+
+
+
 
 def test_community_serializer_includes_ticket_panel_metadata_without_ticket_content():
     from datetime import UTC, datetime
@@ -723,6 +750,9 @@ def test_community_serializer_includes_ticket_panel_metadata_without_ticket_cont
         "is_active": True,
         "created_at": "2027-01-02T00:00:00+00:00",
     }]
+    assert set(payload["ticket_panels"][0]) == {
+        "id", "channel_id", "message_id", "created_by", "is_active", "created_at",
+    }
     assert "transcript" not in str(payload["ticket_panels"]).lower()
     assert "content" not in payload["ticket_panels"][0]
 
