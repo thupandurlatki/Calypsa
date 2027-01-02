@@ -166,7 +166,7 @@ describe("Calypsa dashboard", () => {
           { id: 91, event_type: "member_banned", actor_id: "123", target_id: "456", details: {}, created_at: "2026-12-20T12:00:00Z" },
           { id: 90, event_type: "role_updated", actor_id: "123", target_id: "789", details: {}, created_at: "2026-12-20T11:00:00Z" }
         ],
-        next_cursor: null
+        next_cursor: 90
       }))
       .mockResolvedValueOnce(jsonResponse({ guild_id: "10", enabled: false, changed: true }))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
@@ -216,6 +216,7 @@ describe("Calypsa dashboard", () => {
     expect(await screen.findByText("role updated")).toBeInTheDocument();
     expect(screen.getAllByText("member banned")).toHaveLength(1);
     expect(screen.getByRole("list", { name: "Audit events" }).querySelectorAll("li")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Load more audit events" })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(4, "/api/v1/guilds/10/audit?limit=10&before_id=90", {
       credentials: "same-origin"
     });
@@ -235,6 +236,23 @@ describe("Calypsa dashboard", () => {
       method: "POST", credentials: "same-origin"
     });
   });
+
+  it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1])(
+    "does not offer audit pagination for invalid initial cursor %s",
+    async (invalidCursor) => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(jsonResponse(profile))
+        .mockResolvedValueOnce(jsonResponse({ guilds: [guild] }))
+        .mockResolvedValueOnce(jsonResponse(workspace({
+          audit: { events: [], next_cursor: invalidCursor }
+        })));
+      vi.stubGlobal("fetch", fetchMock);
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: /managed server/i }));
+      await screen.findByRole("region", { name: "Server overview" });
+      expect(screen.queryByRole("button", { name: "Load more audit events" })).not.toBeInTheDocument();
+    }
+  );
 
   it("initializes an unconfigured server from the Dashboard and enables Calypsa", async () => {
     const fetchMock = vi.fn()
