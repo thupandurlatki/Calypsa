@@ -2108,7 +2108,7 @@ Use this checklist for every production release. CI success and production appro
 
 ## Part 777 — Moderation clear-filter cursor normalization
 - [x] Validate moderation cursor metadata on the clear-filter response using the shared history cursor normalizer.
-- [x] Treat malformed/non-array `cases` response data as an empty collection rather than crashing Dashboard rendering.
+- [x] Treat malformed/non-array moderation `cases` and audit `events` response collections as empty lists rather than crashing Dashboard rendering.
 - [x] Add regressions for negative, fractional, unsafe-integer and string cursors, plus malformed case collections.
 - [ ] PR CI and post-merge CI pass all 7 jobs.
 - [ ] Merge to main, deploy Bot/API/Dashboard, and verify API readiness, Dashboard sign-in and Bot traceback-free runtime.
