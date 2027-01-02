@@ -2888,3 +2888,11 @@ Part 774 follow-up: the earlier README deployment-pause statements are explicitl
 - Exposes the existing one-query aggregate ticket/panel statistics through the authenticated, guild-scoped `community.manage` response and displays open/closed/other ticket plus active/inactive panel counts in Extended Management.
 - Uses only five aggregate counts; it does not load ticket rows or transcript content. Existing `;ticket stats` and `/ticket stats` remain supported.
 - Issue #395; branch `feat/part-785-dashboard-ticket-operations-summary`. CI/review/merge/production rollout are pending.
+
+
+### Part 786 — Confirmed single-member Dashboard moderation (implementation in progress)
+
+- Adds a guild-scoped API to queue one warn, timeout, kick, ban or softban as an existing durable `moderation_action` job; action-specific RBAC is required before DB access.
+- Dashboard offers member ID, action, reason, timeout duration and exact `EXECUTE MODERATION` confirmation. It queues the job only; no Discord request is made from the API.
+- The bot worker revalidates operator/target membership, Calypsa RBAC, Discord permissions, role hierarchy and moderation exemptions at execution; existing audit/case and ambiguous-outcome protections remain in force.
+- Prefix/slash moderation commands remain unchanged. CI, review, merge and production deployment pending.
