@@ -7410,30 +7410,27 @@ Add a staff-only inventory so server managers can discover published panel IDs a
 - Railway Bot `893ffc5c-180f-4d12-87ee-5503d5c42a49`, API `ee752b18-c0bc-4e01-a9e2-0b6f224c6ff4`, Dashboard `898142c1-426f-43e1-ae2c-cb01f6a7bed7` SUCCESS; PostgreSQL unchanged. Verifiers: Bot `a53907eb-65b2-4e6d-a8e7-d7543913e3d7`, API `11a0a603-a003-40f8-a250-f3b7312b1a1b`, Dashboard `31076280-a987-49f6-a014-7079613bdc6b` all VERIFIED.
 - Environment: 4/4 online, zero warnings/criticals/recent failures, no pending work. No schema/data/resource deletion or paid agent/billing/infrastructure changes.
 
-### Part 787 — Safe Discord role creation from Extended Management (merged and deployed; Dashboard visual verification pending)
+### Part 787 — Safe Discord role creation from Extended Management (merged, deployed and verified)
 - [x] Add strict guild-scoped API to queue one durable role_action create job with roles.manage checked before DB access.
 - [x] Accept only a bounded printable role name, optional #RRGGBB colour and exact CREATE DISCORD ROLE confirmation; reject reserved names/control characters/invalid colours.
 - [x] Expose action-specific roles.manage capability and add the Dashboard safe-default role creation form.
 - [x] Worker re-fetches operator/bot membership and live roles, rechecks Calypsa RBAC and Discord Manage Roles, serializes per-guild creation, rejects duplicate names and creates no-permissions/non-hoisted/non-mentionable role.
 - [x] Record metadata-only discord_role_created audit event; no direct Discord side effects from API.
 - [x] Add API/UI/worker regression coverage and update Dashboard API/feature-map docs.
-- [x] PR #401 merged as 08eec335; CI passed 7/7 and Gemini review found no actionable findings.
-- [x] Bot runtime verifier passed with 0 traceback matches over 60 seconds; API readiness returned HTTP 200 with database connected; all four Railway services online and no pending work.
-- [ ] Dashboard visual verification: the private-host browser verifier returned UNDECIDABLE (connection refused); service is Online, but the public sign-in/role controls still need a user-visible check. Do not retry that verifier.
-- [x] README release marker, release checklist, shared memory and coordination updated with the current evidence.
+- [x] PR #401 merged; CI passed 7/7 and Gemini review found no actionable findings.
+- [x] Correct service-targeted Bot, API and public Dashboard verifiers passed; live Railway service mapping was corrected in shared documentation.
+- [x] README release marker, release checklist, shared memory and coordination updated with corrected production evidence.
 - [x] No role deletion, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
 
-
-### Part 788 — Dashboard single-member Discord role assignment and revocation (implementation in progress)
+### Part 788 — Dashboard single-member Discord role assignment and revocation (merged, deployed and verified)
 - [x] Add strict guild-scoped API to queue one assign/revoke action under roles.manage before DB access.
-- [x] Validate canonical ASCII member/role snowflakes, action-specific typed confirmation, bounded reason and no extra payload fields.
+- [x] Validate canonical ASCII member/role snowflakes, action-specific typed confirmation, bounded printable reason and no extra payload fields.
 - [x] Queue one existing role_action external-effect job with max_attempts=1; API never calls Discord.
 - [x] Worker re-fetches actor, target, bot and roles; rechecks RBAC, Discord Manage Roles, live role hierarchy and target constraints; serializes same-guild role changes and rechecks live state under lock.
 - [x] Add one-role assignment/revocation with metadata-only audit events and idempotent no-op behavior; uncertain Discord outcomes remain delivery_unknown and are never replayed.
 - [x] Add Dashboard form, action-specific confirmation and guild-switch-safe response handling.
-- [x] Add API, worker and UI regressions; update API and feature-map docs.
-- [ ] Complete full CI and independent advisory review; resolve actionable findings.
-- [ ] Merge and deploy Bot/API/Dashboard; PostgreSQL unchanged.
-- [ ] Verify Bot/API/Dashboard runtime and user-visible Dashboard role controls.
-- [ ] Update README release marker, release checklist, shared memory and coordination with production evidence.
-- [ ] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
+- [x] Add API, worker and UI regressions; update API/feature/roadmap/release/README/agent handoff docs.
+- [x] Compatibility fix: reject control characters in Dashboard moderation reasons at API, UI and worker layers; update regression tests.
+- [x] PR #403 merged; PR and post-merge CI each passed all 7 jobs; Gemini review found no actionable findings.
+- [x] Railway Bot, API and public Dashboard verifiers all passed; all four services online, no warnings/failures/pending work; PostgreSQL unchanged.
+- [x] No role deletion, role permission/position mutation, bulk targeting, schema/data reset, paid agent/model/VM/automation, billing or unrelated infrastructure change.
