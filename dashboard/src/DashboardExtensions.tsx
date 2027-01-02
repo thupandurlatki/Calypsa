@@ -552,6 +552,10 @@ export default function DashboardExtensions({ guildId }: Props) {
     const requestedGuildId = guildId;
     const requestVersion = ++ticketRequestVersionRef.current;
     const normalizedMemberId = memberId.trim();
+    // Clear the previous page immediately so stale or cross-filter records are
+    // never presented as results for the pending query.
+    setTicketRows([]);
+    setTicketHasMore(false);
     if (normalizedMemberId && (
       !/^[0-9]{1,19}$/.test(normalizedMemberId)
       || BigInt(normalizedMemberId) > 9223372036854775807n
@@ -560,10 +564,6 @@ export default function DashboardExtensions({ guildId }: Props) {
       setTicketError("Opener ID must be a valid Discord snowflake.");
       return;
     }
-    // Never leave results from a previous filter/page visible while the new
-    // guild-scoped query is pending or fails.
-    setTicketRows([]);
-    setTicketHasMore(false);
     setTicketLoading(true);
     setTicketError("");
     try {
