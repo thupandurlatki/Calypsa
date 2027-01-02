@@ -795,7 +795,7 @@ def test_dashboard_ticket_panel_page_endpoint_returns_bounded_metadata(monkeypat
 
 @pytest.mark.parametrize(
     "query",
-    ["limit=abc", "page=1.5", "limit=0", "page=0", "page=1001", "status=unknown"],
+    ["limit=abc", "page=1.5", "limit=0", "limit=26", "page=0", "page=1001", "status=unknown"],
 )
 def test_dashboard_ticket_panel_page_endpoint_rejects_invalid_query(query):
     from contextlib import asynccontextmanager
