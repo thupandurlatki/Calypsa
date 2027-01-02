@@ -760,7 +760,7 @@ No data, backups, branches, services or database records deleted.
 
 ## Part 770 production-pause closeout (2027-01-01)
 - Issue #359 / branch `docs/part-770-railway-pause-closeout` records final Part 770 CI and the deployment blocker after PR #358.
-- PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed 7/7 jobs. Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds all passed. Gemini/Nemotron reviews reported no actionable findings.
+- The initial Part 770 release-documentation PR #358 merged as `1225114820eee10163f177feb981133ba5a020a3`; PR CI #53153631933 and post-merge CI #53153846020 passed 7/7 jobs. The follow-up Part 770 Railway-pause closeout is PR #359, merged as `8b921e9e17d5669756c9adfafddf27efa7d636fe`; its PR CI #53154165575 and post-merge CI #53154392038 passed 7/7 jobs. Python 3.11/3.12/3.13, PostgreSQL integration, Dashboard tests/build, security-quality and container builds all passed. Gemini/Nemotron reviews reported no actionable findings.
 - Attempted latest-commit redeploy for existing Bot/API/Dashboard services. Railway rejected each with `Deploys on free and trial plans are paused temporarily. Please try again later.` No billing/plan or paid-agent workaround was attempted.
 - Rechecked production: Bot `a14190d4-d300-471b-b678-8cd13f226b19`, API `26903d95-c4a3-4c15-bee7-7d12c5ac841e`, Dashboard `f65580f6-2add-43ee-8869-7f7cc0425479`, PostgreSQL `6127b4c1-fd8f-4807-91e6-023b75f6f1e8`; all SUCCESS/online, 1/1 replicas, zero warnings/criticals/recent failures, no pending work. Application services remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`.
 - Parts 767–769 remain production-pending. No application code, database, variables, services, volumes or billing settings changed. No deletions or paid usage.
@@ -774,3 +774,11 @@ No data, backups, branches, services or database records deleted.
 - Railway deployment remains blocked by the free/trial pause. Production Bot/API/Dashboard remain on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; PostgreSQL unchanged. 4/4 services online, one replica each, no warnings/criticals/recent failures or pending work.
 - No deletions, paid agents/models/VMs, database/schema changes, environment-variable changes, service/volume changes, or billing changes.
 - Status: Part 771 code merged and CI-verified; production rollout remains pending with Parts 767–770.
+
+
+## Part 772 — README milestone reconciliation (2027-01-02)
+- Issue #364 / branch `docs/part-772-readme-release-marker` aligns README with the already merged Part 771 milestone and the release checklist/roadmap.
+- Corrected the Part 770 follow-up PR mapping: PR #358 (`1225114820eee10163f177feb981133ba5a020a3`) is the original release-doc reconciliation; PR #359 (`8b921e9e17d5669756c9adfafddf27efa7d636fe`) is the follow-up Railway-pause closeout, with PR CI #53154165575 and post-merge CI #53154392038 passing all 7/7 jobs.
+- Part 771 PR #360 merged as `9b1b6c1bb38b2306edb7099e353c548d5d225ef1`; PR CI #3566 and post-merge CI #3567 passed 7/7 jobs, and Dashboard logs confirmed no duplicate-key warnings.
+- README now marks Phase 16 implemented through Part 771 in `main` while explicitly keeping Parts 767–771 production-pending. Production remains on Part 766 commit `f2bf1332b283d5ae4afdc28d75b4d02f93e99b76`; all four Railway services remain healthy and PostgreSQL unchanged.
+- Documentation-only change; no application, database, data, secret, infrastructure, billing, deletion or paid-agent changes.
