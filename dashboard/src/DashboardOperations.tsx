@@ -440,8 +440,11 @@ export default function DashboardOperations({
     const operationGeneration = guildGeneration.current;
     const target = discordRoleAssignmentTarget.trim();
     const role = discordRoleAssignmentRole.trim();
-    const validSnowflake = (value: string) =>
-      /^[0-9]{1,19}$/.test(value) && BigInt(value || "0") <= 9223372036854775807n;
+    const validSnowflake = (value: string) => {
+      if (!/^[0-9]{1,19}$/.test(value)) return false;
+      const parsed = BigInt(value);
+      return parsed >= 1n && parsed <= 9223372036854775807n && value === parsed.toString();
+    };
     if (!validSnowflake(target) || !validSnowflake(role)) {
       setError("Enter valid Discord member and role IDs.");
       return;
